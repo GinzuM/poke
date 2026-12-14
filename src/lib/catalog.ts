@@ -74,7 +74,7 @@ export const HAIR_COLOR_HEX: Record<string, string> = {
 // qualquer peca, para ninguem perder o que ja pagou.
 export const CLOTHES_DYE_HEX: Record<string, string> = {
   dye_original: '#e5e7eb',
-  dye_black: '#2b2135',
+  dye_black: '#26242a',
   dye_white: '#f8fafc',
   dye_brown: '#8a5632',
   dye_red: '#dc2626',

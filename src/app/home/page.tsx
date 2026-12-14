@@ -61,7 +61,7 @@ export default function HomePage() {
     bottomColor: string | null;
     shoesColor: string | null;
   }>({ hairColor: null, topColor: null, bottomColor: null, shoesColor: null });
-  const [shopInitialFilter, setShopInitialFilter] = useState<'all' | ItemCategory>('all');
+  const [shopInitialFilter, setShopInitialFilter] = useState<'all' | 'emotes' | ItemCategory>('all');
 
   // Multi-chat 1v1 + contador de nao lidas por amigo
   const [activeDmPeer, setActiveDmPeer] = useState<Profile | null>(null);
@@ -398,10 +398,12 @@ export default function HomePage() {
               onSaved={(cfg) => setProfile({ ...profile, avatar_config: cfg })}
               onGoToShop={(category) => {
                 setShopInitialFilter(
-                  category &&
-                  category !== 'clothes_color' &&
-                  category !== 'hair_color' &&
-                  category !== 'variant'
+                  category === 'emote' || category === 'poke' || category === 'group_emote'
+                    ? 'emotes'
+                    : category &&
+                      category !== 'clothes_color' &&
+                      category !== 'hair_color' &&
+                      category !== 'variant'
                     ? category
                     : 'all'
                 );

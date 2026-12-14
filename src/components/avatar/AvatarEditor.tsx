@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Lock, Check, Save, Sparkles, X, Shuffle, Search, Coins, ShoppingBag, Eye } from 'lucide-react';
+import { Lock, Check, Save, Sparkles, X, Shuffle, Coins, ShoppingBag, Eye } from 'lucide-react';
 import { AvatarConfig, CatalogItem, ItemCategory, NormalizedAvatarConfig } from '@/types/database';
 import {
   CLOTHES_DYE_HEX,
@@ -29,23 +29,23 @@ interface AvatarEditorProps {
   onClose: () => void;
 }
 
-type EditorTab = 'hair' | 'top' | 'bottom' | 'shoes' | 'accessory' | 'mood' | 'skin' | 'actions';
+type EditorTab = 'hair' | 'top' | 'bottom' | 'shoes' | 'accessory' | 'mood' | 'skin' | 'emotes';
 
 const TABS: { id: EditorTab; label: string; icon: string }[] = [
   { id: 'hair', label: 'Cabelo', icon: '💇' },
   { id: 'top', label: 'Superior', icon: '👕' },
   { id: 'bottom', label: 'Inferior', icon: '👖' },
   { id: 'shoes', label: 'Sapatos', icon: '👟' },
-  { id: 'accessory', label: 'Acess.', icon: '✨' },
+  { id: 'accessory', label: 'Acessórios', icon: '✨' },
   { id: 'mood', label: 'Humor', icon: '😊' },
-  { id: 'actions', label: 'Ações', icon: '🎭' },
+  { id: 'emotes', label: 'Emotes', icon: '🎭' },
   { id: 'skin', label: 'Pele', icon: '🎨' },
 ];
 
-const ACTION_SECTIONS: { category: ItemCategory; title: string; hint: string }[] = [
-  { category: 'emote', title: '🎭 Emotes solo', hint: 'Você faz sozinho no lobby' },
-  { category: 'poke', title: '🤝 Pokes em dupla', hint: 'Interação com outro jogador' },
-  { category: 'group_emote', title: '👥 Grupo 2+', hint: 'A sala toda (ou os escolhidos) entra junto' },
+const EMOTE_SECTIONS: { category: ItemCategory; title: string; hint: string }[] = [
+  { category: 'emote', title: '🎭 Individual', hint: 'Você faz sozinho no lobby' },
+  { category: 'poke', title: '🤝 Em dupla', hint: 'Interação com outro jogador' },
+  { category: 'group_emote', title: '👥 Em grupo (2+)', hint: 'A sala toda (ou os escolhidos) entra junto' },
 ];
 
 export function AvatarEditor({
@@ -63,7 +63,6 @@ export function AvatarEditor({
     normalizeAvatarConfig(initialConfig)
   );
   const [tab, setTab] = useState<EditorTab>('hair');
-  const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [buyingColorId, setBuyingColorId] = useState<string | null>(null);
@@ -105,15 +104,6 @@ export function AvatarEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, byId, ownedIds]);
 
-  const matchesSearch = (item: CatalogItem) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      item.name.toLowerCase().includes(q) ||
-      item.description.toLowerCase().includes(q)
-    );
-  };
-
   // Equipado primeiro, depois possuídos/grátis por preço, bloqueados por preço.
   const sortItems = (items: CatalogItem[], selectedId?: string) =>
     [...items].sort((a, b) => {
@@ -123,8 +113,8 @@ export function AvatarEditor({
     });
 
   const itemsInTab =
-    tab !== 'skin' && tab !== 'actions'
-      ? sortItems(catalog.filter((i) => i.category === tab && matchesSearch(i)), draft[tab])
+    tab !== 'skin' && tab !== 'emotes'
+      ? sortItems(catalog.filter((i) => i.category === tab), draft[tab])
       : [];
   const ownedInTab = itemsInTab.filter(isUnlocked);
   const lockedInTab = itemsInTab.filter((i) => !isUnlocked(i));
@@ -294,7 +284,7 @@ export function AvatarEditor({
   );
 
   return (
-    <div className="arcade-glass flex h-full flex-col overflow-hidden rounded-2xl">
+    <div className="arcade-glass flex h-full min-h-0 flex-col overflow-hidden rounded-2xl">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
         <div className="flex items-center gap-2 text-sm font-black uppercase tracking-wide">
           <Sparkles className="h-4 w-4 text-violet-400" />
@@ -318,52 +308,33 @@ export function AvatarEditor({
         </div>
       </div>
 
-      <div className="thin-scroll flex shrink-0 gap-1.5 overflow-x-auto px-3 pb-1 pt-2">
+      <div className="flex shrink-0 touch-pan-x gap-2 overflow-x-auto overscroll-x-contain px-3 pb-2 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${
+            className={`flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-2xl px-4 py-2.5 text-sm font-bold transition ${
               tab === t.id
-                ? 'bg-violet-600 text-white shadow'
-                : 'bg-white/5 text-zinc-400 hover:text-white'
+                ? 'bg-violet-600 font-black text-white shadow-lg shadow-violet-600/30'
+                : 'bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white'
             }`}
           >
-            <span aria-hidden>{t.icon}</span> {t.label}
+            <span aria-hidden className="text-base">{t.icon}</span> {t.label}
           </button>
         ))}
       </div>
 
-      {tab !== 'skin' && (
-        <div className="shrink-0 px-3 pb-1 pt-1.5">
-          <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-2.5 py-1.5">
-            <Search className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar item..."
-              className="w-full bg-transparent text-xs font-semibold text-white outline-none placeholder:text-zinc-500"
-            />
-            {search && (
-              <button type="button" onClick={() => setSearch('')} className="text-zinc-400">
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </label>
-        </div>
-      )}
-
-      <div className="thin-scroll flex-1 space-y-3 overflow-y-auto p-3">
-        {tab === 'actions' ? (
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y [scrollbar-width:auto] [scrollbar-color:rgba(167,139,250,0.75)_rgba(255,255,255,0.06)] [&::-webkit-scrollbar]:w-3.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-white/5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-violet-400/70 [&::-webkit-scrollbar-thumb:hover]:bg-violet-300/90 space-y-3 scroll-smooth p-3 pr-2">
+        {tab === 'emotes' ? (
           <>
             <p className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-100">
-              🎭 <b>Ações do BuddyPoke:</b> emotes, pokes em dupla e ações de grupo para usar no
-              lobby. Toque numa ação para abrir a loja já nela, testar a animação no palco e
+              🎭 <b>Emotes do BuddyPoke:</b> individual, em dupla e em grupo para usar no
+              lobby. Toque num emote para abrir a loja já nele, testar a animação no palco e
               comprar.
             </p>
-            {ACTION_SECTIONS.map((section) => {
+            {EMOTE_SECTIONS.map((section) => {
               const items = sortItems(
-                catalog.filter((i) => i.category === section.category && matchesSearch(i))
+                catalog.filter((i) => i.category === section.category)
               );
               if (items.length === 0) return null;
               return (
@@ -467,7 +438,7 @@ export function AvatarEditor({
 
             {itemsInTab.length === 0 && (
               <p className="py-8 text-center text-xs font-semibold text-zinc-500">
-                Nenhum item encontrado para “{search}”.
+                Nada por aqui ainda.
               </p>
             )}
           </>

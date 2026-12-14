@@ -26,9 +26,9 @@ export const CATEGORY_LABEL: Record<string, string> = {
   variant: 'Variação de cor',
   accessory: 'Acessório',
   mood: 'Humor',
-  emote: 'Emote solo',
-  poke: 'Poke 2P',
-  group_emote: 'Grupo 2+',
+  emote: 'Individual',
+  poke: 'Em dupla',
+  group_emote: 'Em grupo (2+)',
   outfit: 'Conjunto',
 };
 

@@ -65,10 +65,12 @@ function shadeOf(mat: THREE.MeshToonMaterial, factor: number): THREE.MeshToonMat
   return m;
 }
 
-// Cor da peca: troca o matiz das cores saturadas da peca pelo matiz da
-// cor escolhida, preservando luminosidade (sombras/detalhes continuam) e deixando
-// neutros (branco/preto/cinza: solas, golas, camisa do terno) intactos.
-// dye_original nao mexe em nada. Materiais compartilhados (pele) sao pulados.
+// Cor da peca: a variacao manda na cor final. Matiz e saturacao vem da
+// bolinha escolhida e a luminosidade fica ANCORADA na cor escolhida (so uma
+// fracao da variacao original entra, para sombra/detalhe continuarem legiveis).
+// Assim Preto fica preto-carvao e Branco fica branco em qualquer peca, em vez
+// de so trocar o matiz preservando a claridade original (preto num moletom
+// claro virava roxo). Trim quase-branco/quase-preto (sola, gola, camisa) fica.
 function applyDye(groups: THREE.Group[], dyeId: string, skip: THREE.Material[]) {
   if (!dyeId || dyeId === 'dye_original') return;
   const hex = CLOTHES_DYE_HEX[dyeId];
@@ -89,15 +91,29 @@ function applyDye(groups: THREE.Group[], dyeId: string, skip: THREE.Material[]) 
         const m = mat as THREE.MeshToonMaterial;
         if (!m.color) return;
         if ((m as any).map) {
-          // Textura (ex.: xadrez da flanela): tinge multiplicando por uma
-          // versao clara da cor, sem apagar o desenho.
-          m.color.copy(dye).lerp(new THREE.Color(0xffffff), 0.45);
+          // Textura (ex.: xadrez da flanela): multiplica por uma versao da
+          // cor escolhida clara o bastante para o desenho continuar visivel,
+          // mas escura de verdade quando a variacao e Preto.
+          const lift = dyeHsl.l < 0.2 ? 0.22 : dyeHsl.l > 0.9 ? 0 : 0.38;
+          m.color.copy(dye).lerp(new THREE.Color(0xffffff), lift);
           return;
         }
         const hsl = { h: 0, s: 0, l: 0 };
         m.color.getHSL(hsl);
-        if (hsl.s < 0.12) return; // neutro = trim, preserva
-        m.color.setHSL(dyeHsl.h, Math.max(hsl.s, dyeHsl.s * 0.85), hsl.l);
+        // Trim neutro extremo (sola branca, gola, camisa do terno, detalhe
+        // quase-preto) nao muda; neutro de meio-tom e a cor principal da
+        // peca (ex.: calca cargo preta) e recebe a variacao normalmente.
+        if (hsl.s < 0.12 && (hsl.l > 0.92 || hsl.l < 0.07)) return;
+        const lightness = THREE.MathUtils.clamp(
+          dyeHsl.l + (hsl.l - 0.5) * 0.28,
+          0.04,
+          0.97
+        );
+        const saturation =
+          dyeHsl.s < 0.08 || dyeHsl.l < 0.2
+            ? Math.min(dyeHsl.s, 0.16)
+            : Math.min(1, dyeHsl.s * (0.88 + hsl.s * 0.25));
+        m.color.setHSL(dyeHsl.h, saturation, lightness);
       });
     });
   });
@@ -2105,21 +2121,46 @@ export function updateCharacterPose(
       rig.armR.rotation.z = BODY.armRestZ + shove * 1.4;
     }
   } else if (pokeAnimation === 'poke_duel') {
-    const cycle = (e % 1.5) / 1.5;
-    const clash = Math.sin(cycle * Math.PI);
+    // Duelo anime: encarada de longe, avanco rapido, choque de golpes no
+    // meio com faisca e recuo. Os corpos NUNCA se atravessam: o avanco
+    // maximo e pequeno e a maior parte do ciclo e com distancia.
     const dir = pokeRole === 'sender' ? 1 : -1;
-    rig.body.position.x = dir * clash * 0.34;
-    rig.body.position.y = clash * 0.45;
-    rig.body.rotation.z = -dir * clash * 0.25;
-    rig.armR.rotation.set(-1.4 * clash, 0, BODY.armRestZ + 1.1 * clash);
-    rig.armL.rotation.set(-0.6 * clash, 0, -BODY.armRestZ - 1.2 * clash);
-    rig.brows[0].rotation.z = Math.PI / 2 - 0.36;
-    rig.brows[1].rotation.z = Math.PI / 2 + 0.36;
-    if (clash > 0.72 && pokeRole === 'sender') {
+    const cycle = e % 2.4;
+    const stare = Math.min(cycle / 0.9, 1); // encarada, agachando
+    const dash = cycle < 0.9 ? 0 : Math.min((cycle - 0.9) / 0.22, 1);
+    const dashEase = dash * dash;
+    const recoil = cycle < 1.45 ? 0 : Math.min((cycle - 1.45) / 0.5, 1);
+    const clash = dashEase * (1 - recoil);
+    const tremble = cycle < 0.9 ? Math.sin(e * 30) * 0.012 * stare : 0;
+    rig.body.position.x = dir * (-0.24 + dashEase * 0.36 - recoil * 0.3) + tremble;
+    rig.body.position.y = Math.sin(Math.min(dash, 1) * Math.PI) * 0.3 + clash * 0.08;
+    rig.body.rotation.y = dir * (0.32 * stare + clash * 0.25);
+    rig.body.rotation.z = -dir * (stare * 0.06 + clash * 0.16);
+    rig.body.rotation.x = stare * 0.1 - clash * 0.06;
+    rig.headG.rotation.y = dir * 0.18 * stare;
+    rig.headG.rotation.x = 0.14 * stare - clash * 0.1;
+    rig.brows[0].rotation.z = Math.PI / 2 - 0.42;
+    rig.brows[1].rotation.z = Math.PI / 2 + 0.42;
+    rig.eyes.forEach((eye) => { eye.scale.y = 0.72; });
+    rig.mouth.scale.set(1.1, 0.65, 1);
+    // Golpe espelhado: remetente ataca com o braco direito, alvo com o
+    // esquerdo, os dois apontando para o centro do choque.
+    const windup = stare * (1 - dash);
+    if (pokeRole === 'sender') {
+      rig.armR.rotation.set(-0.4 - clash * 1.15, 0, BODY.armRestZ + windup * 1.7 + clash * 0.35);
+      rig.armL.rotation.set(-0.5 * stare, 0, -BODY.armRestZ - windup * 0.5 - clash * 0.9);
+    } else {
+      rig.armL.rotation.set(-0.4 - clash * 1.15, 0, -BODY.armRestZ - windup * 1.7 - clash * 0.35);
+      rig.armR.rotation.set(-0.5 * stare, 0, BODY.armRestZ + windup * 0.5 + clash * 0.9);
+    }
+    rig.legL.rotation.x = -0.35 * stare + clash * 0.45;
+    rig.legR.rotation.x = 0.35 * stare - clash * 0.45;
+    // Faisca do choque bem no meio entre os dois, so no impacto.
+    if (clash > 0.55 && pokeRole === 'sender') {
       rig.starFx.visible = true;
-      rig.starFx.position.set(0.65, 2.35, 0.35);
-      rig.starFx.scale.setScalar(1.05 * clash);
-      rig.starFx.rotation.z = e * 14;
+      rig.starFx.position.set(0.95, 2.05, 0.45);
+      rig.starFx.scale.setScalar(0.7 + clash * 0.75);
+      rig.starFx.rotation.z = e * 16;
     }
   } else if (pokeAnimation === 'poke_dance_duo') {
     const beat = e * 6.4;

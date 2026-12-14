@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Coins, Check, ShoppingBag, Eye, RotateCcw, X, Search, Lock } from 'lucide-react';
+import { Coins, Check, ShoppingBag, Eye, RotateCcw, X, Lock } from 'lucide-react';
 import { CatalogItem, ItemCategory } from '@/types/database';
 import {
   CLOTHES_DYE_HEX,
@@ -25,38 +25,37 @@ interface ShopPanelProps {
   onPreviewColor: (colorId: string) => void;
   onPurchased: (itemId: string, remainingCoins: number) => void;
   onClose: () => void;
-  /** Categoria inicial (ex.: vindo da aba Ações do editor). */
-  initialFilter?: 'all' | ItemCategory;
+  /** Categoria inicial (ex.: vindo da aba Emotes do editor). */
+  initialFilter?: 'all' | 'emotes' | ItemCategory;
 }
 
-type ShopFilter = 'all' | 'actions' | ItemCategory;
+type ShopFilter = 'all' | 'emotes' | ItemCategory;
 
-// Ordem das secoes na visao "Todos": acoes primeiro (pedido do Ginzu),
-// depois visual e humor. Cor nao e categoria da loja: ela aparece inline
-// na paleta da peca em teste, no rodape do provador.
+// Ordem das secoes na visao "Todos": visual e humor primeiro e os emotes
+// no final, divididos em Individual, Em dupla e Em grupo (2+). Cor nao e
+// categoria da loja: ela aparece inline na paleta da peca em teste.
 const SECTION_ORDER: ItemCategory[] = [
-  'emote',
-  'poke',
-  'group_emote',
   'hair',
   'top',
   'bottom',
   'shoes',
   'accessory',
   'mood',
+  'emote',
+  'poke',
+  'group_emote',
 ];
 
+// Uma categoria so para todas as acoes: EMOTES, com as divisoes
+// Individual / Em dupla / Em grupo (2+) dentro da lista.
 const FILTERS: { id: ShopFilter; label: string; icon: string }[] = [
   { id: 'all', label: 'Todos', icon: '🛍️' },
-  { id: 'actions', label: 'Ações', icon: '🎭' },
-  { id: 'emote', label: 'Emotes', icon: '🎭' },
-  { id: 'poke', label: 'Pokes 2P', icon: '🤝' },
-  { id: 'group_emote', label: 'Grupo 2+', icon: '👥' },
+  { id: 'emotes', label: 'Emotes', icon: '🎭' },
   { id: 'hair', label: 'Cabelo', icon: '💇' },
   { id: 'top', label: 'Superior', icon: '👕' },
   { id: 'bottom', label: 'Inferior', icon: '👖' },
   { id: 'shoes', label: 'Sapatos', icon: '👟' },
-  { id: 'accessory', label: 'Acess.', icon: '✨' },
+  { id: 'accessory', label: 'Acessórios', icon: '✨' },
   { id: 'mood', label: 'Humor', icon: '😊' },
 ];
 
@@ -74,20 +73,14 @@ export function ShopPanel({
   onClose,
   initialFilter = 'all',
 }: ShopPanelProps) {
-  const [filter, setFilter] = useState<ShopFilter>(initialFilter);
-  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<ShopFilter>(
+    // Compatibilidade: quem abrir a loja numa categoria de acao cai em Emotes.
+    initialFilter === 'emote' || initialFilter === 'poke' || initialFilter === 'group_emote'
+      ? 'emotes'
+      : initialFilter
+  );
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const matchesSearch = (item: CatalogItem) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      item.name.toLowerCase().includes(q) ||
-      item.description.toLowerCase().includes(q) ||
-      (CATEGORY_LABEL[item.category] || '').toLowerCase().includes(q)
-    );
-  };
 
   // Loja vende o que nao e gratis; itens gratis/default aparecem como
   // "Seu" nas secoes de acoes/humor para o jogador saber o que ja tem.
@@ -95,7 +88,7 @@ export function ShopPanel({
     const wanted: ItemCategory[] =
       filter === 'all'
         ? SECTION_ORDER
-        : filter === 'actions'
+        : filter === 'emotes'
         ? ACTION_CATEGORIES
         : [filter];
     return wanted
@@ -104,7 +97,6 @@ export function ShopPanel({
           .filter(
             (item) =>
               item.category === category &&
-              matchesSearch(item) &&
               // Visual gratis nao polui a loja; acoes e humores gratis
               // aparecem marcados como seus.
               (!item.is_default || ACTION_CATEGORIES.includes(category) || category === 'mood')
@@ -118,7 +110,7 @@ export function ShopPanel({
       })
       .filter((s) => s.items.length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog, filter, search, ownedIds]);
+  }, [catalog, filter, ownedIds]);
 
   const totalVisible = sections.reduce((acc, s) => acc + s.items.length, 0);
 
@@ -222,7 +214,7 @@ export function ShopPanel({
     : [];
 
   return (
-    <div className="arcade-glass flex h-full flex-col overflow-hidden rounded-2xl">
+    <div className="arcade-glass flex h-full min-h-0 flex-col overflow-hidden rounded-2xl">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
         <div className="flex items-center gap-2 text-sm font-black uppercase tracking-wide">
           <ShoppingBag className="h-4 w-4 text-amber-400" />
@@ -241,37 +233,20 @@ export function ShopPanel({
         </div>
       </div>
 
-      <div className="thin-scroll flex shrink-0 gap-1.5 overflow-x-auto px-3 pb-1 pt-2">
+      <div className="flex shrink-0 touch-pan-x gap-2 overflow-x-auto overscroll-x-contain px-3 pb-2 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {FILTERS.map((c) => (
           <button
             key={c.id}
             onClick={() => setFilter(c.id)}
-            className={`flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${
+            className={`flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-2xl px-4 py-2.5 text-sm font-bold transition ${
               filter === c.id
-                ? 'bg-amber-500 font-black text-zinc-950'
-                : 'bg-white/5 text-zinc-400 hover:text-white'
+                ? 'bg-amber-500 font-black text-zinc-950 shadow-lg shadow-amber-500/25'
+                : 'bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white'
             }`}
           >
-            <span aria-hidden>{c.icon}</span> {c.label}
+            <span aria-hidden className="text-base">{c.icon}</span> {c.label}
           </button>
         ))}
-      </div>
-
-      <div className="shrink-0 px-3 pb-1 pt-1.5">
-        <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-2.5 py-1.5">
-          <Search className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar na loja... (ex.: bonk, dança, coroa)"
-            className="w-full bg-transparent text-xs font-semibold text-white outline-none placeholder:text-zinc-500"
-          />
-          {search && (
-            <button type="button" onClick={() => setSearch('')} className="text-zinc-400">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </label>
       </div>
 
       {error && (
@@ -280,19 +255,19 @@ export function ShopPanel({
         </div>
       )}
 
-      <div className="thin-scroll flex-1 space-y-4 overflow-y-auto p-3">
-        {filter === 'all' && !search && (
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y [scrollbar-width:auto] [scrollbar-color:rgba(167,139,250,0.75)_rgba(255,255,255,0.06)] [&::-webkit-scrollbar]:w-3.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-white/5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-violet-400/70 [&::-webkit-scrollbar-thumb:hover]:bg-violet-300/90 space-y-4 scroll-smooth p-3 pr-2">
+        {filter === 'all' && (
           <button
             type="button"
-            onClick={() => setFilter('actions')}
+            onClick={() => setFilter('emotes')}
             className="w-full rounded-2xl border border-amber-400/40 bg-gradient-to-r from-amber-500/25 via-fuchsia-500/20 to-violet-600/25 p-3 text-left transition hover:border-amber-300"
           >
             <span className="text-sm font-black text-white">
-              🎭 Ações do BuddyPoke
+              🎭 Emotes do BuddyPoke
             </span>
             <span className="mt-0.5 block text-[11px] leading-relaxed text-zinc-300">
-              Emotes, pokes em dupla e o Bonk Coletivo para usar no lobby. Toque para ver só as
-              ações e testar a animação no palco antes de comprar.
+              Individual, em dupla e em grupo, incluindo o Bonk Coletivo. Toque para ver só os
+              emotes e testar a animação no palco antes de comprar.
             </span>
           </button>
         )}
@@ -314,7 +289,7 @@ export function ShopPanel({
 
         {totalVisible === 0 && (
           <p className="py-8 text-center text-xs font-semibold text-zinc-500">
-            Nada encontrado para “{search}”.
+            Nada por aqui ainda.
           </p>
         )}
       </div>

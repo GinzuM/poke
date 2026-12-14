@@ -82,7 +82,7 @@ function StageGroup({
           <>
             <ChibiAvatar3D
               config={config}
-              position={[isPair ? -0.54 : 0, 0.02, 0]}
+              position={[isPair ? -0.68 : 0, 0.02, 0]}
               rotation={[0, isPair ? 0.35 : 0, 0]}
               pokeAnimation={pokeAnimation}
               pokeRole="sender"
@@ -90,7 +90,7 @@ function StageGroup({
             {buddyConfig && (
               <ChibiAvatar3D
                 config={buddyConfig}
-                position={[0.54, 0.02, 0]}
+                position={[0.68, 0.02, 0]}
                 rotation={[0, -0.35, 0]}
                 pokeAnimation={pokeAnimation}
                 pokeRole="target"

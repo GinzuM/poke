@@ -30,7 +30,7 @@ export function PokeOverlay({ scene }: { scene: ActivePokeScene | null }) {
       <div className="h-40 w-full bg-[radial-gradient(circle_at_50%_30%,#2c1c59_0%,#0b0918_76%)]">
         <Canvas
           dpr={[1, 1.5]}
-          camera={{ position: [0, 0.55, isGroup ? 4.4 : 3.25], fov: 40 }}
+          camera={{ position: [0, 0.55, isGroup ? 4.4 : 3.5], fov: 40 }}
         >
           <hemisphereLight args={['#fff2e0', '#352459', 0.95]} />
           <directionalLight position={[3, 6, 4.5]} intensity={1.3} />
@@ -78,7 +78,7 @@ export function PokeOverlay({ scene }: { scene: ActivePokeScene | null }) {
             <>
               <ChibiAvatar3D
                 config={scene.sender.avatar_config}
-                position={[isPair ? -0.54 : 0, -0.68, 0]}
+                position={[isPair ? -0.64 : 0, -0.68, 0]}
                 rotation={[0, isPair ? 0.35 : 0, 0]}
                 pokeAnimation={scene.itemId}
                 pokeRole="sender"
@@ -86,7 +86,7 @@ export function PokeOverlay({ scene }: { scene: ActivePokeScene | null }) {
               {scene.target && (
                 <ChibiAvatar3D
                   config={scene.target.avatar_config}
-                  position={[0.54, -0.68, 0]}
+                  position={[0.64, -0.68, 0]}
                   rotation={[0, -0.35, 0]}
                   pokeAnimation={scene.itemId}
                   pokeRole="target"
