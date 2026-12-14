@@ -43,19 +43,13 @@ export default function LoginPage() {
         const { data, error: upErr } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: {
-            data: {
-              username: username.trim(),
-            },
-          },
+          options: { data: { username: username.trim() } },
         });
         if (upErr) throw upErr;
         if (data.session) {
           router.replace('/home');
         } else {
-          setMessage(
-            'Conta criada! Verifique seu e-mail para confirmar (ou desative confirmação de e-mail no Supabase para testes).'
-          );
+          setMessage('Conta criada! Confirme o e-mail para entrar.');
         }
       }
     } catch (err: any) {
@@ -66,34 +60,37 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-[100dvh] flex items-center justify-center p-4">
-      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-        {/* Showcase 3D */}
-        <div className="space-y-3 text-center md:text-left">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-950/70 border border-brand-accent/40 text-xs text-violet-300 font-semibold">
-            <Sparkles className="w-3.5 h-3.5" /> BuddyPoke Party MVP
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
-            Crie seu Avatar 3D, mande Pokes e dispute o Top 3.
-          </h1>
-          <p className="text-sm text-zinc-400">
-            Lobbies para 4 a 6 jogadores, badges por minigame, loja com moedas virtuais e controles
-            nativos para PC e Celular.
-          </p>
-          <AvatarPreviewCanvas
-            config={{ ...DEFAULT_AVATAR, outfit: 'outfit_hoodie', accessory: 'acc_headphones' }}
-            heightClass="h-60"
-          />
-        </div>
+    <main className="relative h-[100dvh] w-screen overflow-hidden bg-[#090914]">
+      {/* Palco 3D de fundo */}
+      <div className="absolute inset-0">
+        <AvatarPreviewCanvas
+          config={{
+            ...DEFAULT_AVATAR,
+            hair: 'hair_spiky',
+            outfit: 'outfit_hoodie',
+            accessory: 'acc_headphones',
+          }}
+          fullStage
+          shiftLeft
+        />
+      </div>
 
-        {/* Formulario Auth */}
-        <div className="bg-brand-panel border border-brand-border rounded-2xl p-6 space-y-4 shadow-2xl">
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-zinc-900">
+      {/* Overlay de Login */}
+      <div className="relative z-10 h-full w-full flex items-center justify-center md:justify-end px-4 md:px-14 overflow-y-auto py-4">
+        <div className="w-full max-w-sm arcade-glass rounded-3xl p-5 space-y-4">
+          <div className="text-center space-y-1">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-600/25 border border-violet-400/40 text-[11px] font-black text-violet-200 uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" /> BuddyPoke Party
+            </div>
+            <h1 className="text-xl font-black tracking-tight">Entre no Palco 3D</h1>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/45">
             <button
               type="button"
               onClick={() => setMode('login')}
-              className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${
-                mode === 'login' ? 'bg-brand-accent text-white' : 'text-zinc-400'
+              className={`py-2 rounded-lg text-xs font-black flex items-center justify-center gap-1.5 transition ${
+                mode === 'login' ? 'bg-violet-600 text-white' : 'text-zinc-400'
               }`}
             >
               <LogIn className="w-3.5 h-3.5" /> Entrar
@@ -101,60 +98,51 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => setMode('signup')}
-              className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${
-                mode === 'signup' ? 'bg-brand-accent text-white' : 'text-zinc-400'
+              className={`py-2 rounded-lg text-xs font-black flex items-center justify-center gap-1.5 transition ${
+                mode === 'signup' ? 'bg-violet-600 text-white' : 'text-zinc-400'
               }`}
             >
               <UserPlus className="w-3.5 h-3.5" /> Criar Conta
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3">
+          <form onSubmit={handleSubmit} className="space-y-2.5">
             {mode === 'signup' && (
-              <div>
-                <label className="text-xs text-zinc-400">Apelido inicial (opcional — pode mudar na Home)</label>
-                <input
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Ex: Ginzu"
-                  maxLength={20}
-                  className="w-full mt-1 px-3 py-2.5 rounded-lg bg-zinc-900 border border-brand-border text-sm focus:outline-none focus:border-brand-accent"
-                />
-              </div>
+              <input
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Apelido (ex: Ginzu)"
+                maxLength={20}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-black/45 border border-white/10 text-xs font-semibold focus:outline-none focus:border-violet-400"
+              />
             )}
 
-            <div>
-              <label className="text-xs text-zinc-400">E-mail</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="voce@email.com"
-                className="w-full mt-1 px-3 py-2.5 rounded-lg bg-zinc-900 border border-brand-border text-sm focus:outline-none focus:border-brand-accent"
-              />
-            </div>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="E-mail"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-black/45 border border-white/10 text-xs font-semibold focus:outline-none focus:border-violet-400"
+            />
 
-            <div>
-              <label className="text-xs text-zinc-400">Senha</label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
-                className="w-full mt-1 px-3 py-2.5 rounded-lg bg-zinc-900 border border-brand-border text-sm focus:outline-none focus:border-brand-accent"
-              />
-            </div>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Senha (mín. 6 caracteres)"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-black/45 border border-white/10 text-xs font-semibold focus:outline-none focus:border-violet-400"
+            />
 
             {error && (
-              <div className="p-2.5 rounded-lg bg-red-950/60 border border-red-700 text-xs text-red-200">
+              <div className="p-2 rounded-xl bg-red-950/70 border border-red-500/40 text-[11px] text-red-200">
                 {error}
               </div>
             )}
             {message && (
-              <div className="p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-700 text-xs text-emerald-200">
+              <div className="p-2 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-[11px] text-emerald-200">
                 {message}
               </div>
             )}
@@ -162,13 +150,9 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 rounded-lg bg-brand-accent hover:bg-violet-500 disabled:opacity-50 font-bold text-sm transition"
+              className="w-full py-3 rounded-xl arcade-btn-gold font-black text-xs uppercase tracking-wider disabled:opacity-50"
             >
-              {loading
-                ? 'Processando...'
-                : mode === 'login'
-                ? 'Entrar no Hub'
-                : 'Cadastrar e Jogar'}
+              {loading ? 'Conectando...' : mode === 'login' ? 'Jogar' : 'Cadastrar'}
             </button>
           </form>
         </div>

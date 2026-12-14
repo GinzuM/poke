@@ -17,7 +17,7 @@ export function TouchControls({ visible, onFireTap }: TouchControlsProps) {
 
   if (!visible) return null;
 
-  const MAX_RADIUS = 44;
+  const MAX_RADIUS = 38;
 
   function updateStick(clientX: number, clientY: number) {
     const el = baseRef.current;
@@ -81,14 +81,14 @@ export function TouchControls({ visible, onFireTap }: TouchControlsProps) {
 
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-30 pointer-events-none flex items-end justify-between px-5 pb-6 select-none"
+      className="fixed inset-x-0 bottom-0 z-30 pointer-events-none flex items-end justify-between px-4 pb-4 select-none"
       style={{
-        paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))',
+        paddingBottom: 'max(1rem, env(safe-area-inset-bottom))',
         paddingLeft: 'max(1.25rem, env(safe-area-inset-left))',
         paddingRight: 'max(1.25rem, env(safe-area-inset-right))',
       }}
     >
-      {/* JOYSTICK VIRTUAL ESQUERDO (MIRA) */}
+      {/* Joystick virtual esquerdo */}
       <div
         ref={baseRef}
         onPointerDown={handleStickDown}
@@ -96,31 +96,28 @@ export function TouchControls({ visible, onFireTap }: TouchControlsProps) {
         onPointerUp={handleStickUp}
         onPointerCancel={handleStickUp}
         style={{ touchAction: 'none' }}
-        className="pointer-events-auto relative w-28 h-28 rounded-full bg-zinc-900/65 border-2 border-violet-400/50 backdrop-blur-sm flex items-center justify-center"
+        className="pointer-events-auto relative w-24 h-24 rounded-full bg-zinc-950/65 border-2 border-violet-400/50 backdrop-blur-md flex items-center justify-center shadow-2xl"
       >
         <div
-          className="w-12 h-12 rounded-full bg-brand-accent/90 border-2 border-white/70 shadow-lg"
+          className="w-11 h-11 rounded-full bg-gradient-to-b from-violet-400 to-violet-600 border-2 border-white/80 shadow-[0_0_16px_rgba(139,92,246,0.7)]"
           style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }}
         />
-        <span className="absolute -top-5 text-[10px] font-bold uppercase tracking-wider text-zinc-300/80">
-          Mira
-        </span>
       </div>
 
-      {/* BOTAO FLUTUANTE DIREITO (ATIRAR) */}
+      {/* Botao flutuante direito (Atirar) */}
       <button
         type="button"
         onPointerDown={handleFireDown}
         onPointerUp={handleFireUp}
         onPointerCancel={handleFireUp}
         style={{ touchAction: 'none' }}
-        className={`pointer-events-auto w-24 h-24 rounded-full border-2 font-black text-xs uppercase tracking-wider flex flex-col items-center justify-center gap-1 shadow-xl backdrop-blur-sm transition-transform ${
+        className={`pointer-events-auto w-20 h-20 rounded-full border-2 font-black text-[10px] uppercase tracking-wider flex flex-col items-center justify-center gap-0.5 shadow-[0_0_24px_rgba(239,68,68,0.55)] transition-transform ${
           firing
-            ? 'scale-95 bg-red-500 border-white text-white'
-            : 'bg-red-600/80 border-red-300/70 text-white'
+            ? 'scale-90 bg-red-500 border-white text-white'
+            : 'bg-gradient-to-b from-red-400 to-red-600 border-red-200/80 text-white'
         }`}
       >
-        <Crosshair className="w-7 h-7" />
+        <Crosshair className="w-6 h-6" />
         Atirar
       </button>
     </div>

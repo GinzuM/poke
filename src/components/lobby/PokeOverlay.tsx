@@ -19,14 +19,15 @@ export function PokeOverlay({ scene }: { scene: ActivePokeScene | null }) {
   const isPair = Boolean(scene.target);
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 w-72 sm:w-80 bg-brand-panel/95 border border-brand-accent rounded-2xl shadow-2xl overflow-hidden pointer-events-none">
-      <div className="h-44 w-full bg-gradient-to-b from-violet-950/70 to-[#0b0b12]">
-        <Canvas dpr={[1, 1.5]} camera={{ position: [0, 1.1, 3.1], fov: 42 }}>
-          <ambientLight intensity={1} />
-          <directionalLight position={[2, 4, 3]} intensity={1.3} />
+    <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-40 w-64 sm:w-72 arcade-glass rounded-2xl overflow-hidden pointer-events-none border-violet-400/60">
+      <div className="h-36 w-full bg-[radial-gradient(circle_at_50%_30%,#271b54_0%,#0a0a16_75%)]">
+        <Canvas dpr={[1, 1.5]} camera={{ position: [0, 0.7, 3.0], fov: 40 }}>
+          <ambientLight intensity={0.62} />
+          <hemisphereLight args={['#c4b5fd', '#18182b', 0.45]} />
+          <directionalLight position={[2, 4, 3]} intensity={0.95} />
           <ChibiAvatar3D
             config={scene.sender.avatar_config}
-            position={[isPair ? -0.62 : 0, -0.45, 0]}
+            position={[isPair ? -0.52 : 0, -0.58, 0]}
             rotation={[0, isPair ? 0.35 : 0, 0]}
             pokeAnimation={scene.itemId}
             pokeRole="sender"
@@ -34,7 +35,7 @@ export function PokeOverlay({ scene }: { scene: ActivePokeScene | null }) {
           {scene.target && (
             <ChibiAvatar3D
               config={scene.target.avatar_config}
-              position={[0.62, -0.45, 0]}
+              position={[0.52, -0.58, 0]}
               rotation={[0, -0.35, 0]}
               pokeAnimation={scene.itemId}
               pokeRole="target"
@@ -42,9 +43,9 @@ export function PokeOverlay({ scene }: { scene: ActivePokeScene | null }) {
           )}
         </Canvas>
       </div>
-      <div className="px-3 py-2 text-xs text-center bg-zinc-950/90 border-t border-brand-border">
-        <span className="font-bold text-violet-300">{scene.sender.username}</span> {verb}{' '}
-        {scene.target && <span className="font-bold text-amber-300">{scene.target.username}</span>}
+      <div className="px-3 py-1.5 text-[11px] text-center bg-black/70 border-t border-white/10">
+        <span className="font-black text-violet-300">{scene.sender.username}</span> {verb}{' '}
+        {scene.target && <span className="font-black text-amber-300">{scene.target.username}</span>}
       </div>
     </div>
   );

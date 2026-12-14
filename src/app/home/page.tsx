@@ -3,48 +3,58 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Gamepad2,
-  User,
-  Palette,
+  Sparkles,
   ShoppingBag,
   Users,
-  MessageSquare,
+  MessageCircle,
   LogOut,
   Coins,
-  Trophy,
-  Check,
+  KeyRound,
+  Play,
+  User,
 } from 'lucide-react';
-import { CatalogItem, Friendship, Minigame, MinigameStat, Profile } from '@/types/database';
+import {
+  AvatarConfig,
+  CatalogItem,
+  DirectMessage,
+  Friendship,
+  Minigame,
+  Profile,
+} from '@/types/database';
 import { getSupabase } from '@/lib/supabase/client';
-import { getBadgeTier } from '@/lib/levels';
-import { AvatarEditor } from '@/components/avatar/AvatarEditor';
+import { PREVIEW_BUDDY_AVATAR } from '@/lib/catalog';
+import { xpForNextLevel } from '@/lib/levels';
 import { AvatarPreviewCanvas } from '@/components/avatar/AvatarPreviewCanvas';
+import { AvatarEditor } from '@/components/avatar/AvatarEditor';
 import { ShopPanel } from '@/components/social/ShopPanel';
 import { FriendsPanel } from '@/components/social/FriendsPanel';
 import { DirectChatPanel } from '@/components/social/DirectChatPanel';
 import { LobbyBrowser } from '@/components/lobby/LobbyBrowser';
 import { PlayerCardModal } from '@/components/profile/PlayerCardModal';
 
-type HomeTab = 'play' | 'profile' | 'avatar' | 'shop' | 'friends' | 'chat';
+type DrawerId = 'avatar' | 'shop' | 'friends' | 'chat' | null;
 
 export default function HomePage() {
   const router = useRouter();
-  const [tab, setTab] = useState<HomeTab>('play');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [ownedIds, setOwnedIds] = useState<Set<string>>(new Set());
   const [minigames, setMinigames] = useState<Minigame[]>([]);
-  const [myStats, setMyStats] = useState<MinigameStat[]>([]);
   const [friendships, setFriendships] = useState<Friendship[]>([]);
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set());
 
-  // Nickname edit
-  const [nickInput, setNickInput] = useState('');
-  const [nickMsg, setNickMsg] = useState<string | null>(null);
-
-  // Modais / Chat ativo
+  // Navegacao Arcade (Drawers laterais + Modal de Salas)
+  const [activeDrawer, setActiveDrawer] = useState<DrawerId>(null);
+  const [showLobbyBrowser, setShowLobbyBrowser] = useState<'browse' | 'create' | null>(null);
   const [inspectProfile, setInspectProfile] = useState<Profile | null>(null);
+
+  // Provador ao vivo (Editor de Avatar + Loja)
+  const [editorDraft, setEditorDraft] = useState<AvatarConfig | null>(null);
+  const [shopPreviewItem, setShopPreviewItem] = useState<CatalogItem | null>(null);
+
+  // Multi-chat 1v1 + contador de nao lidas por amigo
   const [activeDmPeer, setActiveDmPeer] = useState<Profile | null>(null);
+  const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
 
   async function loadAll() {
     const supabase = getSupabase();
@@ -58,23 +68,17 @@ export default function HomePage() {
     }
 
     const uid = session.user.id;
-    const [profRes, catRes, invRes, mgRes, statRes] = await Promise.all([
+    const [profRes, catRes, invRes, mgRes] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', uid).single(),
       supabase.from('catalog_items').select('*').order('price_coins', { ascending: true }),
       supabase.from('user_inventory').select('item_id').eq('user_id', uid),
       supabase.from('minigames').select('*').eq('is_active', true),
-      supabase.from('user_minigame_stats').select('*').eq('user_id', uid),
     ]);
 
-    if (profRes.data) {
-      const p = profRes.data as Profile;
-      setProfile(p);
-      setNickInput(p.username);
-    }
+    if (profRes.data) setProfile(profRes.data as Profile);
     if (catRes.data) setCatalog(catRes.data as CatalogItem[]);
     if (invRes.data) setOwnedIds(new Set(invRes.data.map((r: any) => r.item_id)));
     if (mgRes.data) setMinigames(mgRes.data as Minigame[]);
-    if (statRes.data) setMyStats(statRes.data as MinigameStat[]);
 
     await loadFriendships(uid);
   }
@@ -111,27 +115,47 @@ export default function HomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Presence global para marcar amigos online em tempo real
+  // Presence global + Notificacao de DMs recebidas em tempo real
   useEffect(() => {
     if (!profile) return;
     const supabase = getSupabase();
-    const channel = supabase.channel('global_presence', {
+
+    const presenceCh = supabase.channel('global_presence', {
       config: { presence: { key: profile.id } },
     });
-
-    channel
+    presenceCh
       .on('presence', { event: 'sync' }, () => {
-        const state = channel.presenceState();
-        setOnlineUserIds(new Set(Object.keys(state)));
+        setOnlineUserIds(new Set(Object.keys(presenceCh.presenceState())));
       })
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
-          await channel.track({ user_id: profile.id, username: profile.username });
+          await presenceCh.track({ user_id: profile.id, username: profile.username });
         }
       });
 
+    const dmNotifyCh = supabase
+      .channel(`dm_inbox:${profile.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'direct_messages',
+          filter: `receiver_id=eq.${profile.id}`,
+        },
+        (payload) => {
+          const msg = payload.new as DirectMessage;
+          setUnreadCounts((prev) => ({
+            ...prev,
+            [msg.sender_id]: (prev[msg.sender_id] || 0) + 1,
+          }));
+        }
+      )
+      .subscribe();
+
     return () => {
-      supabase.removeChannel(channel);
+      supabase.removeChannel(presenceCh);
+      supabase.removeChannel(dmNotifyCh);
     };
   }, [profile?.id, profile?.username]);
 
@@ -144,17 +168,52 @@ export default function HomePage() {
   );
 
   const friendIdSet = useMemo(() => new Set(acceptedFriends.map((f) => f.id)), [acceptedFriends]);
+  const onlineFriendsCount = useMemo(
+    () => acceptedFriends.filter((f) => onlineUserIds.has(f.id)).length,
+    [acceptedFriends, onlineUserIds]
+  );
 
-  async function handleSaveNick(e: React.FormEvent) {
-    e.preventDefault();
-    setNickMsg(null);
-    const supabase = getSupabase();
-    const { data, error } = await supabase.rpc('update_username', { p_username: nickInput });
-    if (error) {
-      setNickMsg(error.message);
-    } else if (profile) {
-      setProfile({ ...profile, username: data.username, username_customized: true });
-      setNickMsg('Apelido atualizado.');
+  const totalUnread = useMemo(
+    () => Object.values(unreadCounts).reduce((acc, n) => acc + n, 0),
+    [unreadCounts]
+  );
+
+  // Calcula configuracao exibida no palco 3D (normal / editor / provador da loja)
+  const stageAvatarConfig = useMemo<AvatarConfig | null>(() => {
+    if (!profile) return null;
+    if (activeDrawer === 'avatar' && editorDraft) return editorDraft;
+    if (activeDrawer === 'shop' && shopPreviewItem) {
+      const base = { ...profile.avatar_config };
+      if (shopPreviewItem.category === 'hair') base.hair = shopPreviewItem.id;
+      if (shopPreviewItem.category === 'outfit') base.outfit = shopPreviewItem.id;
+      if (shopPreviewItem.category === 'accessory') base.accessory = shopPreviewItem.id;
+      if (shopPreviewItem.category === 'mood') base.mood = shopPreviewItem.id;
+      return base;
+    }
+    return profile.avatar_config;
+  }, [profile, activeDrawer, editorDraft, shopPreviewItem]);
+
+  const stagePokeAnim =
+    activeDrawer === 'shop' &&
+    shopPreviewItem &&
+    (shopPreviewItem.category === 'poke' || shopPreviewItem.category === 'emote')
+      ? shopPreviewItem.id
+      : null;
+
+  const stageBuddyConfig =
+    activeDrawer === 'shop' && shopPreviewItem?.category === 'poke'
+      ? PREVIEW_BUDDY_AVATAR
+      : null;
+
+  function toggleDrawer(id: DrawerId) {
+    if (activeDrawer === id) {
+      setActiveDrawer(null);
+      setShopPreviewItem(null);
+      setEditorDraft(null);
+    } else {
+      setShopPreviewItem(null);
+      setEditorDraft(null);
+      setActiveDrawer(id);
     }
   }
 
@@ -166,44 +225,93 @@ export default function HomePage() {
 
   if (!profile) {
     return (
-      <div className="min-h-[100dvh] flex items-center justify-center text-sm text-zinc-400">
-        Carregando seu perfil...
+      <div className="h-[100dvh] flex items-center justify-center text-xs font-bold text-zinc-400">
+        Carregando palco...
       </div>
     );
   }
 
-  const navItems: { id: HomeTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'play', label: 'Salas', icon: <Gamepad2 className="w-4 h-4" /> },
-    { id: 'profile', label: 'Perfil', icon: <User className="w-4 h-4" /> },
-    { id: 'avatar', label: 'Avatar', icon: <Palette className="w-4 h-4" /> },
-    { id: 'shop', label: 'Loja', icon: <ShoppingBag className="w-4 h-4" /> },
-    { id: 'friends', label: 'Amigos', icon: <Users className="w-4 h-4" /> },
-    { id: 'chat', label: 'Chats', icon: <MessageSquare className="w-4 h-4" /> },
-  ];
+  const nextXp = xpForNextLevel(profile.global_level);
+  const prevXp = (profile.global_level - 1) * (profile.global_level - 1) * 100;
+  const xpPct = Math.min(100, Math.max(8, ((profile.global_xp - prevXp) / Math.max(1, nextXp - prevXp)) * 100));
 
   return (
-    <div className="min-h-[100dvh] max-w-6xl mx-auto p-3 sm:p-5 space-y-4">
-      {/* HEADER */}
-      <header className="bg-brand-panel border border-brand-border rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div>
-            <div className="font-black text-base flex items-center gap-2">
-              {profile.username}
-              <span className="text-xs px-2 py-0.5 rounded-full bg-brand-accent/20 text-violet-300 border border-brand-accent/40">
-                Lv. {profile.global_level}
+    <main className="relative h-[100dvh] w-screen overflow-hidden bg-[#090914] select-none">
+      {/* PALCO 3D FULLSCREEN */}
+      <div className="absolute inset-0">
+        <AvatarPreviewCanvas
+          config={stageAvatarConfig}
+          buddyConfig={stageBuddyConfig}
+          pokeAnimation={stagePokeAnim}
+          shiftLeft={activeDrawer !== null}
+          fullStage
+        />
+      </div>
+
+      {/* BARRA SUPERIOR (ZERO SOBREPOSICAO EM LANDSCAPE E PORTRAIT) */}
+      <header
+        className="absolute top-0 inset-x-0 z-20 flex items-center justify-between gap-2 px-3 py-2.5 pointer-events-none"
+        style={{ paddingTop: 'max(0.65rem, env(safe-area-inset-top))' }}
+      >
+        {/* Card do Jogador (abre Cartao de Perfil / editar apelido) */}
+        <button
+          onClick={() => setInspectProfile(profile)}
+          className="pointer-events-auto arcade-glass rounded-2xl px-2.5 py-1.5 flex items-center gap-2.5 hover:border-violet-400/60 transition max-w-[54%]"
+        >
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center shrink-0">
+            <User className="w-4 h-4 text-white" />
+          </div>
+          <div className="text-left min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="font-black text-xs sm:text-sm truncate">{profile.username}</span>
+              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-400 text-zinc-950 shrink-0">
+                LV {profile.global_level}
               </span>
             </div>
-            <div className="text-[11px] text-zinc-400">XP Global: {profile.global_xp}</div>
+            <div className="w-24 sm:w-28 h-1.5 rounded-full bg-white/10 mt-1 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-violet-500 to-amber-400"
+                style={{ width: `${xpPct}%` }}
+              />
+            </div>
           </div>
-        </div>
+        </button>
 
-        <div className="flex items-center gap-2">
-          <div className="px-3 py-1.5 rounded-lg bg-amber-950/60 border border-amber-500/40 text-amber-300 font-bold text-xs flex items-center gap-1.5">
+        {/* Status direita: Moedas + Amigos Online + DMs + Sair */}
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          <button
+            onClick={() => toggleDrawer('shop')}
+            className="arcade-glass rounded-full px-3 py-1.5 flex items-center gap-1.5 text-amber-300 font-black text-xs hover:border-amber-400/50"
+          >
             <Coins className="w-3.5 h-3.5" /> {profile.coins}
-          </div>
+          </button>
+
+          <button
+            onClick={() => toggleDrawer('friends')}
+            className="arcade-glass rounded-full px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-bold hover:border-emerald-400/50"
+            title="Amigos online"
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+            <Users className="w-3.5 h-3.5 text-zinc-200" />
+            <span>{onlineFriendsCount}</span>
+          </button>
+
+          <button
+            onClick={() => toggleDrawer('chat')}
+            className="relative arcade-glass rounded-full p-2 hover:border-sky-400/50"
+            title="Mensagens"
+          >
+            <MessageCircle className="w-4 h-4 text-zinc-200" />
+            {totalUnread > 0 && (
+              <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-red-500 text-white text-[10px] font-black">
+                {totalUnread}
+              </span>
+            )}
+          </button>
+
           <button
             onClick={handleLogout}
-            className="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white"
+            className="arcade-glass rounded-full p-2 text-zinc-400 hover:text-white"
             title="Sair"
           >
             <LogOut className="w-4 h-4" />
@@ -211,168 +319,155 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* AVISO PARA DEFINIR APELIDO NA PRIMEIRA VEZ */}
-      {!profile.username_customized && (
-        <form
-          onSubmit={handleSaveNick}
-          className="bg-violet-950/40 border border-brand-accent/60 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"
-        >
-          <span className="text-xs text-violet-200">
-            Defina seu apelido de perfil vinculado à conta:
-          </span>
-          <div className="flex gap-2">
-            <input
-              value={nickInput}
-              onChange={(e) => setNickInput(e.target.value)}
-              maxLength={20}
-              className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-brand-border text-xs"
+      {/* DRAWER LATERAL DIREITO (AVATAR / LOJA / AMIGOS / CHAT 1v1 MULTI-CONVERSAS) */}
+      {activeDrawer && (
+        <aside className="absolute top-16 bottom-20 right-3 left-3 sm:left-auto sm:w-[370px] md:w-[410px] z-30">
+          {activeDrawer === 'avatar' && (
+            <AvatarEditor
+              initialConfig={profile.avatar_config}
+              catalog={catalog}
+              ownedIds={ownedIds}
+              onChangePreview={setEditorDraft}
+              onSaved={(cfg) => setProfile({ ...profile, avatar_config: cfg })}
+              onGoToShop={() => toggleDrawer('shop')}
+              onClose={() => toggleDrawer(null)}
             />
-            <button
-              type="submit"
-              className="px-3 py-1 rounded-lg bg-brand-accent text-xs font-bold flex items-center gap-1"
-            >
-              <Check className="w-3.5 h-3.5" /> Salvar
-            </button>
-          </div>
-        </form>
+          )}
+
+          {activeDrawer === 'shop' && (
+            <ShopPanel
+              coins={profile.coins}
+              catalog={catalog}
+              ownedIds={ownedIds}
+              previewItem={shopPreviewItem}
+              onPreviewItem={setShopPreviewItem}
+              onPurchased={(itemId, remaining) => {
+                setOwnedIds((prev) => new Set([...Array.from(prev), itemId]));
+                setProfile({ ...profile, coins: remaining });
+              }}
+              onClose={() => toggleDrawer(null)}
+            />
+          )}
+
+          {activeDrawer === 'friends' && (
+            <FriendsPanel
+              currentUserId={profile.id}
+              friendships={friendships}
+              onlineUserIds={onlineUserIds}
+              onRefresh={() => loadFriendships(profile.id)}
+              onViewProfile={(p) => setInspectProfile(p)}
+              onOpenDM={(p) => {
+                setActiveDmPeer(p);
+                setActiveDrawer('chat');
+              }}
+              onClose={() => toggleDrawer(null)}
+            />
+          )}
+
+          {activeDrawer === 'chat' && (
+            <DirectChatPanel
+              currentUserId={profile.id}
+              peers={acceptedFriends}
+              onlineUserIds={onlineUserIds}
+              selectedPeer={activeDmPeer}
+              unreadCounts={unreadCounts}
+              onSelectPeer={setActiveDmPeer}
+              onClearUnread={(peerId) =>
+                setUnreadCounts((prev) => {
+                  if (!prev[peerId]) return prev;
+                  const next = { ...prev };
+                  delete next[peerId];
+                  return next;
+                })
+              }
+              onViewProfile={(p) => setInspectProfile(p)}
+              onClose={() => toggleDrawer(null)}
+            />
+          )}
+        </aside>
       )}
 
-      {/* NAVEGACAO */}
-      <nav className="flex gap-1.5 overflow-x-auto pb-1">
-        {navItems.map((n) => (
+      {/* DOCK INFERIOR HORIZONTAL (ZERO SOBREPOSICAO) */}
+      <footer
+        className="absolute bottom-0 inset-x-0 z-20 px-3 pb-3 flex items-end justify-between gap-2 pointer-events-none"
+        style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+      >
+        {/* Botoes de menu esquerda */}
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          {[
+            { id: 'avatar' as DrawerId, label: 'Avatar', icon: <Sparkles className="w-4 h-4 text-violet-300" /> },
+            { id: 'shop' as DrawerId, label: 'Loja', icon: <ShoppingBag className="w-4 h-4 text-amber-300" /> },
+            { id: 'friends' as DrawerId, label: 'Amigos', icon: <Users className="w-4 h-4 text-emerald-300" /> },
+            { id: 'chat' as DrawerId, label: 'Chat', icon: <MessageCircle className="w-4 h-4 text-sky-300" /> },
+          ].map((btn) => {
+            const active = activeDrawer === btn.id;
+            return (
+              <button
+                key={btn.id}
+                onClick={() => toggleDrawer(btn.id)}
+                className={`arcade-glass w-14 h-14 sm:w-16 sm:h-14 rounded-2xl flex flex-col items-center justify-center gap-1 transition ${
+                  active
+                    ? 'border-violet-400 bg-violet-600/35 ring-1 ring-violet-400/60'
+                    : 'hover:border-white/30'
+                }`}
+              >
+                {btn.icon}
+                <span className="text-[9px] font-black uppercase tracking-wide">{btn.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Cluster Jogar direita (some quando drawer esta aberto em tela pequena) */}
+        <div
+          className={`pointer-events-auto items-center gap-2 ${
+            activeDrawer ? 'hidden md:flex' : 'flex'
+          }`}
+        >
           <button
-            key={n.id}
-            onClick={() => setTab(n.id)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 transition ${
-              tab === n.id
-                ? 'bg-brand-accent text-white shadow-lg'
-                : 'bg-brand-panel border border-brand-border text-zinc-400 hover:text-white'
-            }`}
+            onClick={() => setShowLobbyBrowser('browse')}
+            className="arcade-glass h-14 px-3.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 hover:border-violet-400/60 transition"
           >
-            {n.icon} {n.label}
+            <KeyRound className="w-4 h-4 text-zinc-200" />
+            <span className="text-[9px] font-black uppercase">Código</span>
           </button>
-        ))}
-      </nav>
 
-      {/* CONTEUDO */}
-      <section>
-        {tab === 'play' && (
-          <LobbyBrowser friendIds={friendIdSet} onlineUserIds={onlineUserIds} />
-        )}
+          <button
+            onClick={() => setShowLobbyBrowser('browse')}
+            className="h-14 px-6 sm:px-8 rounded-2xl arcade-btn-gold font-black text-sm sm:text-base uppercase tracking-wider flex items-center gap-2"
+          >
+            <Play className="w-5 h-5 fill-current" /> Jogar
+          </button>
+        </div>
+      </footer>
 
-        {tab === 'profile' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-brand-panel border border-brand-border rounded-2xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-black">{profile.username}</h2>
-                <span className="text-sm font-bold text-violet-300">
-                  Lv. {profile.global_level}
-                </span>
-              </div>
-              <AvatarPreviewCanvas config={profile.avatar_config} heightClass="h-60" />
-              <form onSubmit={handleSaveNick} className="flex gap-2">
-                <input
-                  value={nickInput}
-                  onChange={(e) => setNickInput(e.target.value)}
-                  maxLength={20}
-                  placeholder="Alterar apelido..."
-                  className="flex-1 px-3 py-2 rounded-lg bg-zinc-900 border border-brand-border text-sm"
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-brand-accent hover:bg-violet-500 text-xs font-bold"
-                >
-                  Atualizar
-                </button>
-              </form>
-              {nickMsg && <p className="text-xs text-violet-300">{nickMsg}</p>}
-            </div>
+      {/* MODAL DE SALAS / CRIAR PARTIDA */}
+      {showLobbyBrowser && (
+        <LobbyBrowser
+          friendIds={friendIdSet}
+          onlineUserIds={onlineUserIds}
+          initialTab={showLobbyBrowser}
+          onClose={() => setShowLobbyBrowser(null)}
+        />
+      )}
 
-            <div className="bg-brand-panel border border-brand-border rounded-2xl p-4 space-y-3">
-              <h3 className="text-sm font-bold flex items-center gap-2">
-                <Trophy className="w-4 h-4 text-amber-400" /> Suas Badges por Jogo
-              </h3>
-              <div className="grid grid-cols-2 gap-2.5">
-                {minigames.map((mg) => {
-                  const st = myStats.find((s) => s.minigame_id === mg.id);
-                  const lv = st?.level ?? 1;
-                  const tier = getBadgeTier(lv);
-                  return (
-                    <div
-                      key={mg.id}
-                      className={`rounded-xl border p-3 text-center ${tier.borderClass} ${tier.bgClass}`}
-                    >
-                      <div className="text-xs font-semibold text-zinc-200">{mg.name}</div>
-                      <div className={`text-2xl font-black mt-1 ${tier.textClass}`}>{lv}</div>
-                      <div className="text-[11px] text-zinc-400">
-                        {tier.label} • {st?.xp ?? 0} XP
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {tab === 'avatar' && (
-          <AvatarEditor
-            initialConfig={profile.avatar_config}
-            catalog={catalog}
-            ownedIds={ownedIds}
-            onSaved={(cfg) => setProfile({ ...profile, avatar_config: cfg })}
-            onGoToShop={() => setTab('shop')}
-          />
-        )}
-
-        {tab === 'shop' && (
-          <ShopPanel
-            coins={profile.coins}
-            catalog={catalog}
-            ownedIds={ownedIds}
-            onPurchased={(itemId, remaining) => {
-              setOwnedIds((prev) => new Set([...Array.from(prev), itemId]));
-              setProfile({ ...profile, coins: remaining });
-            }}
-          />
-        )}
-
-        {tab === 'friends' && (
-          <FriendsPanel
-            currentUserId={profile.id}
-            friendships={friendships}
-            onlineUserIds={onlineUserIds}
-            onRefresh={() => loadFriendships(profile.id)}
-            onViewProfile={(p) => setInspectProfile(p)}
-            onOpenDM={(p) => {
-              setActiveDmPeer(p);
-              setTab('chat');
-            }}
-          />
-        )}
-
-        {tab === 'chat' && (
-          <DirectChatPanel
-            currentUserId={profile.id}
-            peers={acceptedFriends}
-            selectedPeer={activeDmPeer}
-            onSelectPeer={setActiveDmPeer}
-          />
-        )}
-      </section>
-
+      {/* MODAL CARTAO DE PERFIL */}
       {inspectProfile && (
         <PlayerCardModal
           profile={inspectProfile}
           currentUserId={profile.id}
           minigames={minigames}
           onClose={() => setInspectProfile(null)}
-          onOpenDM={(p) => {
-            setActiveDmPeer(p);
-            setTab('chat');
+          onUsernameUpdated={(newUsername) => {
+            setProfile((p) => (p ? { ...p, username: newUsername, username_customized: true } : p));
+            setInspectProfile((p) => (p ? { ...p, username: newUsername } : p));
+          }}
+          onOpenDM={(target) => {
+            setActiveDmPeer(target);
+            setActiveDrawer('chat');
           }}
         />
       )}
-    </div>
+    </main>
   );
 }

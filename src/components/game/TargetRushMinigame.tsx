@@ -1,14 +1,15 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { RealtimeChannel } from '@supabase/supabase-js';
-import { Gamepad2 } from 'lucide-react';
+import { Monitor, Smartphone, Timer } from 'lucide-react';
 import { LobbyParticipant } from '@/types/database';
 import { ChibiAvatar3D } from '@/components/avatar/ChibiAvatar3D';
 import { TouchControls } from './TouchControls';
 import { clampMoveVector, inputState, resetInputState } from '@/lib/input';
 import { GamePacket, HybridGameTransport } from '@/lib/webrtc';
+import { PEDESTAL_COLORS } from '@/lib/catalog';
 
 interface TargetEntity {
   id: number;
@@ -38,9 +39,23 @@ interface TargetRushProps {
   onFinishRound: (scores: { user_id: string; points: number }[]) => void;
 }
 
-const ARENA_X = 4.6;
-const ARENA_Y_MIN = 0.6;
-const ARENA_Y_MAX = 3.8;
+const ARENA_X = 4.2;
+const ARENA_Y_MIN = 0.7;
+const ARENA_Y_MAX = 3.5;
+
+// Ajusta camera dinamicamente para caber a parede inteira sem cortar o topo em mobile/desktop
+function ResponsiveArenaCamera() {
+  const { camera, size } = useThree();
+  useEffect(() => {
+    const aspect = size.width / Math.max(1, size.height);
+    const camZ = aspect < 1 ? 10.5 : aspect > 1.85 ? 7.4 : 6.8;
+    const camY = aspect < 1 ? 2.15 : 2.1;
+    camera.position.set(0, camY, camZ);
+    camera.lookAt(0, 1.95, -2.5);
+    camera.updateProjectionMatrix();
+  }, [camera, size.width, size.height]);
+  return null;
+}
 
 function ArenaScene({
   snapshotRef,
@@ -75,69 +90,83 @@ function ArenaScene({
 
   return (
     <>
-      <ambientLight intensity={0.9} />
-      <directionalLight position={[4, 7, 5]} intensity={1.3} />
-      <pointLight position={[0, 4, 2]} intensity={0.8} color="#8b5cf6" />
+      <ResponsiveArenaCamera />
+      <ambientLight intensity={0.68} />
+      <hemisphereLight args={['#c4b5fd', '#141428', 0.45]} />
+      <directionalLight position={[4, 7, 5]} intensity={1.0} />
 
-      {/* Chao da arena */}
-      <mesh position={[0, -0.5, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[18, 12]} />
-        <meshStandardMaterial color="#141422" />
-      </mesh>
+      <gridHelper args={[24, 24, '#2d235a', '#14142a']} position={[0, -0.45, 0]} />
 
-      {/* Parede de fundo dos alvos */}
-      <mesh position={[0, 2.2, -3.2]}>
-        <planeGeometry args={[11, 5.2]} />
-        <meshStandardMaterial color="#1d1b33" />
-      </mesh>
+      {/* Parede dos alvos com moldura neon completa */}
+      <group position={[0, 2.1, -3.1]}>
+        <mesh>
+          <planeGeometry args={[10.4, 4.4]} />
+          <meshStandardMaterial color="#1a1736" roughness={0.85} />
+        </mesh>
+        {/* Moldura superior e inferior visiveis para referencia espacial */}
+        <mesh position={[0, 2.22, 0.04]}>
+          <boxGeometry args={[10.5, 0.08, 0.08]} />
+          <meshBasicMaterial color="#8b5cf6" />
+        </mesh>
+        <mesh position={[0, -2.22, 0.04]}>
+          <boxGeometry args={[10.5, 0.08, 0.08]} />
+          <meshBasicMaterial color="#8b5cf6" />
+        </mesh>
+      </group>
 
       {/* Avatares dos jogadores na bancada */}
       {active.map((p, idx) => {
-        const spread = active.length > 1 ? (idx - (active.length - 1) / 2) * 1.45 : 0;
+        const spread = active.length > 1 ? (idx - (active.length - 1) / 2) * 1.35 : 0;
         const aim =
           p.user_id === currentUserId
             ? localAimRef.current
-            : snap.aims[p.user_id] || { x: 0, y: 2 };
+            : snap.aims[p.user_id] || { x: 0, y: 2.1 };
         const yaw = Math.atan2(aim.x - spread, -4.5);
         return (
           <ChibiAvatar3D
             key={p.user_id}
             config={p.profile?.avatar_config}
-            position={[spread, -0.25, 1.5]}
+            position={[spread, -0.42, 1.35]}
             aimYaw={yaw}
-            scale={0.75}
+            scale={0.68}
           />
         );
       })}
 
-      {/* Alvos 3D */}
+      {/* Alvos 3D virados para a camera */}
       {snap.targets.map((tg) => {
         const color =
-          tg.kind === 'gold' ? '#f59e0b' : tg.kind === 'bomb' ? '#ef4444' : '#38bdf8';
+          tg.kind === 'gold' ? '#f59e0b' : tg.kind === 'bomb' ? '#27272a' : '#f43f5e';
+        const ringColor =
+          tg.kind === 'gold' ? '#fef08a' : tg.kind === 'bomb' ? '#ef4444' : '#ffffff';
         return (
-          <group key={tg.id} position={[tg.x, tg.y, -2.9]}>
+          <group key={tg.id} position={[tg.x, tg.y, -2.85]}>
             <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[tg.radius, tg.radius, 0.14, 20]} />
+              <cylinderGeometry args={[tg.radius, tg.radius, 0.14, 22]} />
               <meshToonMaterial color={color} />
             </mesh>
             <mesh position={[0, 0, 0.08]}>
-              <ringGeometry args={[tg.radius * 0.35, tg.radius * 0.65, 16]} />
-              <meshBasicMaterial color={tg.kind === 'bomb' ? '#09090b' : '#ffffff'} />
+              <ringGeometry args={[tg.radius * 0.42, tg.radius * 0.68, 20]} />
+              <meshBasicMaterial color={ringColor} />
+            </mesh>
+            <mesh position={[0, 0, 0.085]}>
+              <circleGeometry args={[tg.radius * 0.22, 14]} />
+              <meshBasicMaterial color={tg.kind === 'bomb' ? '#ef4444' : ringColor} />
             </mesh>
           </group>
         );
       })}
 
-      {/* Mira local do jogador */}
+      {/* Mira local */}
       {!isSpectator && (
-        <group position={[localAimRef.current.x, localAimRef.current.y, -2.7]}>
+        <group position={[localAimRef.current.x, localAimRef.current.y, -2.62]}>
           <mesh>
-            <ringGeometry args={[0.18, 0.25, 24]} />
-            <meshBasicMaterial color="#a855f7" />
+            <ringGeometry args={[0.17, 0.24, 24]} />
+            <meshBasicMaterial color="#ef4444" />
           </mesh>
           <mesh>
-            <circleGeometry args={[0.05, 12]} />
-            <meshBasicMaterial color="#ffffff" />
+            <circleGeometry args={[0.055, 12]} />
+            <meshBasicMaterial color="#fbbf24" />
           </mesh>
         </group>
       )}
@@ -162,7 +191,7 @@ export function TargetRushMinigame({
     scores: {},
   });
 
-  const localAimRef = useRef({ x: 0, y: 2.2 });
+  const localAimRef = useRef({ x: 0, y: 2.1 });
   const keysRef = useRef<Set<string>>(new Set());
   const transportRef = useRef<HybridGameTransport | null>(null);
   const finishedRef = useRef(false);
@@ -179,7 +208,6 @@ export function TargetRushMinigame({
     aims: {},
   });
 
-  // Detecta celular automaticamente (pointer: coarse)
   useEffect(() => {
     if (typeof window !== 'undefined') {
       setShowTouch(window.matchMedia('(pointer: coarse)').matches);
@@ -188,13 +216,12 @@ export function TargetRushMinigame({
     return () => resetInputState();
   }, []);
 
-  // Parametros dinamicos para os 4 modos/minigames do catalogo MVP
   const variant = {
-    speedMult: minigameId === 'alvos_moveis' ? 2.4 : minigameId === 'tiro_relampago' ? 1.5 : 0.7,
-    targetCount: minigameId === 'chuva_dourada' ? 7 : 5,
-    radiusMult: minigameId === 'tiro_relampago' ? 0.78 : 1.0,
+    speedMult: minigameId === 'alvos_moveis' ? 2.2 : minigameId === 'tiro_relampago' ? 1.4 : 0.75,
+    targetCount: minigameId === 'chuva_dourada' ? 6 : 5,
+    radiusMult: minigameId === 'tiro_relampago' ? 0.8 : 1.0,
     goldChance: minigameId === 'chuva_dourada' ? 0.45 : 0.22,
-    bombChance: minigameId === 'alvos_moveis' ? 0.22 : 0.12,
+    bombChance: minigameId === 'alvos_moveis' ? 0.22 : 0.14,
   };
 
   function spawnTarget(): TargetEntity {
@@ -205,13 +232,13 @@ export function TargetRushMinigame({
         : r < variant.goldChance + variant.bombChance
         ? 'bomb'
         : 'normal';
-    const baseRadius = kind === 'gold' ? 0.38 : 0.52;
+    const baseRadius = kind === 'gold' ? 0.38 : 0.5;
     return {
       id: nextTargetIdRef.current++,
-      x: (Math.random() * 2 - 1) * (ARENA_X - 0.8),
-      y: ARENA_Y_MIN + Math.random() * (ARENA_Y_MAX - ARENA_Y_MIN - 0.5),
+      x: (Math.random() * 2 - 1) * (ARENA_X - 0.7),
+      y: ARENA_Y_MIN + Math.random() * (ARENA_Y_MAX - ARENA_Y_MIN - 0.35),
       vx: (Math.random() * 2 - 1) * variant.speedMult,
-      vy: (Math.random() * 2 - 1) * (variant.speedMult * 0.5),
+      vy: (Math.random() * 2 - 1) * (variant.speedMult * 0.45),
       radius: baseRadius * variant.radiusMult,
       kind,
     };
@@ -219,7 +246,6 @@ export function TargetRushMinigame({
 
   function handleHostShot(from: string, aimX: number, aimY: number) {
     const now = performance.now();
-    // Hardening: cooldown no host (impede rajada/macro)
     if (now - (lastShotByPlayerRef.current[from] || 0) < 200) return;
     lastShotByPlayerRef.current[from] = now;
 
@@ -228,7 +254,7 @@ export function TargetRushMinigame({
     const snap = snapshotRef.current;
 
     const hitIdx = snap.targets.findIndex(
-      (t) => Math.hypot(t.x - cx, t.y - cy) <= t.radius + 0.22
+      (t) => Math.hypot(t.x - cx, t.y - cy) <= t.radius + 0.24
     );
 
     if (hitIdx !== -1) {
@@ -255,7 +281,6 @@ export function TargetRushMinigame({
     });
   }
 
-  // Inicializa transporte WebRTC + Fallback Broadcast
   useEffect(() => {
     const initScores: Record<string, number> = {};
     participants
@@ -287,17 +312,11 @@ export function TargetRushMinigame({
     });
 
     transportRef.current = transport;
-    if (!isHost) {
-      transport.connectToHost();
-    }
-
-    return () => {
-      transport.dispose();
-    };
+    if (!isHost) transport.connectToHost();
+    return () => transport.dispose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channel, currentUserId, hostId, minigameId]);
 
-  // Teclado PC (WASD / Setas + Espaco)
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -307,9 +326,7 @@ export function TargetRushMinigame({
       keysRef.current.add(k);
       if (k === ' ') fireLocalShot();
     };
-    const onUp = (e: KeyboardEvent) => {
-      keysRef.current.delete(e.key.toLowerCase());
-    };
+    const onUp = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
     return () => {
@@ -322,7 +339,6 @@ export function TargetRushMinigame({
   function onStepLocal(dt: number) {
     if (finishedRef.current) return;
 
-    // 1. Movimento da mira (Teclado + Joystick unificados)
     if (!isSpectator) {
       let kx = 0;
       let ky = 0;
@@ -342,9 +358,7 @@ export function TargetRushMinigame({
         Math.min(ARENA_Y_MAX, localAimRef.current.y + move.y * speed * dt)
       );
 
-      if (inputState.actionA) {
-        fireLocalShot();
-      }
+      if (inputState.actionA) fireLocalShot();
 
       const now = performance.now();
       if (now - lastAimSendRef.current > 90) {
@@ -358,7 +372,6 @@ export function TargetRushMinigame({
       }
     }
 
-    // 2. Simulacao Host-Authoritative
     if (isHost) {
       const snap = snapshotRef.current;
       snap.timeLeft = Math.max(0, snap.timeLeft - dt);
@@ -367,16 +380,13 @@ export function TargetRushMinigame({
         tg.x += tg.vx * dt;
         tg.y += tg.vy * dt;
         if (tg.x < -ARENA_X + 0.5 || tg.x > ARENA_X - 0.5) tg.vx *= -1;
-        if (tg.y < ARENA_Y_MIN + 0.3 || tg.y > ARENA_Y_MAX - 0.3) tg.vy *= -1;
+        if (tg.y < ARENA_Y_MIN + 0.25 || tg.y > ARENA_Y_MAX - 0.25) tg.vy *= -1;
       }
 
       const now = performance.now();
       if (now - lastBroadcastRef.current >= 66) {
         lastBroadcastRef.current = now;
-        transportRef.current?.broadcastFromHost({
-          type: 'state',
-          payload: snap,
-        });
+        transportRef.current?.broadcastFromHost({ type: 'state', payload: snap });
         setHud({ timeLeft: Math.ceil(snap.timeLeft), scores: { ...snap.scores } });
       }
 
@@ -384,62 +394,75 @@ export function TargetRushMinigame({
         finishedRef.current = true;
         const results = participants
           .filter((p) => p.role === 'active')
-          .map((p) => ({
-            user_id: p.user_id,
-            points: snap.scores[p.user_id] || 0,
-          }));
+          .map((p) => ({ user_id: p.user_id, points: snap.scores[p.user_id] || 0 }));
         onFinishRound(results);
       }
     }
   }
 
-  // Mira por mouse no PC clicando/movendo sobre o canvas
   function handleCanvasPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (isSpectator || e.pointerType === 'touch') return;
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
     localAimRef.current.x = Math.max(-ARENA_X, Math.min(ARENA_X, nx * ARENA_X));
-    localAimRef.current.y = Math.max(
-      ARENA_Y_MIN,
-      Math.min(ARENA_Y_MAX, 2.2 + ny * 1.7)
-    );
+    localAimRef.current.y = Math.max(ARENA_Y_MIN, Math.min(ARENA_Y_MAX, 2.1 + ny * 1.65));
   }
 
+  const activeRanked = participants
+    .filter((p) => p.role === 'active')
+    .sort((a, b) => (hud.scores[b.user_id] ?? 0) - (hud.scores[a.user_id] ?? 0));
+
   return (
-    <div className="relative w-full h-[68dvh] min-h-[380px] rounded-2xl overflow-hidden border border-brand-border bg-black select-none">
-      {/* HUD SUPERIOR */}
-      <div className="absolute top-3 inset-x-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <div className="px-3 py-1.5 rounded-xl bg-black/75 border border-brand-border text-sm font-black text-amber-300">
-          Tempo: {hud.timeLeft}s
+    <div className="relative w-full h-full rounded-2xl overflow-hidden border border-violet-500/25 bg-[#090914] select-none">
+      {/* HUD SUPERIOR SEM SOBREPOSICAO */}
+      <div className="absolute top-2.5 inset-x-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
+        {/* Placar compacto esquerda */}
+        <div className="flex flex-col gap-1 max-w-[38%]">
+          {activeRanked.slice(0, 4).map((p, idx) => (
+            <div
+              key={p.user_id}
+              className="px-2.5 py-1 rounded-full bg-black/70 border border-white/10 text-[11px] font-black flex items-center justify-between gap-2"
+              style={{ borderLeftWidth: 3, borderLeftColor: PEDESTAL_COLORS[idx % PEDESTAL_COLORS.length] }}
+            >
+              <span className="truncate">{p.profile?.username}</span>
+              <span className="text-amber-300">{hud.scores[p.user_id] ?? 0}</span>
+            </div>
+          ))}
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {participants
-            .filter((p) => p.role === 'active')
-            .map((p) => (
-              <div
-                key={p.user_id}
-                className="px-2.5 py-1 rounded-lg bg-black/75 border border-brand-border text-xs font-semibold"
-              >
-                {p.profile?.username}:{' '}
-                <span className="text-violet-300">{hud.scores[p.user_id] ?? 0}</span>
-              </div>
-            ))}
+        {/* Cronometro centro */}
+        <div className="px-3.5 py-1.5 rounded-full bg-black/75 border border-red-400/50 text-sm font-black text-white flex items-center gap-1.5 shadow-lg">
+          <Timer className="w-4 h-4 text-red-400" />
+          {hud.timeLeft}s
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowTouch((s) => !s)}
-          className="pointer-events-auto px-2.5 py-1 rounded-lg bg-zinc-900/90 border border-brand-border text-[11px] flex items-center gap-1 text-zinc-200"
-        >
-          <Gamepad2 className="w-3.5 h-3.5" /> Touch: {showTouch ? 'ON' : 'OFF'}
-        </button>
+        {/* Toggle PC / Mobile direita */}
+        <div className="pointer-events-auto flex rounded-full bg-black/75 border border-white/15 p-0.5 text-[10px] font-black">
+          <button
+            type="button"
+            onClick={() => setShowTouch(false)}
+            className={`px-2 py-1 rounded-full flex items-center gap-1 ${
+              !showTouch ? 'bg-violet-600 text-white' : 'text-zinc-400'
+            }`}
+          >
+            <Monitor className="w-3 h-3" /> PC
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowTouch(true)}
+            className={`px-2 py-1 rounded-full flex items-center gap-1 ${
+              showTouch ? 'bg-violet-600 text-white' : 'text-zinc-400'
+            }`}
+          >
+            <Smartphone className="w-3 h-3" /> Touch
+          </button>
+        </div>
       </div>
 
       {isSpectator && (
-        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-amber-950/90 border border-amber-500/60 text-xs font-semibold text-amber-200">
-          Assistindo — você entra na próxima escolha de jogo!
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-[11px] font-bold text-amber-200">
+          Assistindo — entra na próxima votação
         </div>
       )}
 
@@ -452,7 +475,7 @@ export function TargetRushMinigame({
           if (e.pointerType !== 'touch') fireLocalShot();
         }}
       >
-        <Canvas dpr={[1, 1.5]} camera={{ position: [0, 2.3, 5.4], fov: 50 }}>
+        <Canvas dpr={[1, 1.5]} camera={{ position: [0, 2.1, 7.2], fov: 46 }}>
           <ArenaScene
             snapshotRef={snapshotRef}
             localAimRef={localAimRef}
@@ -464,14 +487,12 @@ export function TargetRushMinigame({
         </Canvas>
       </div>
 
-      {/* LEGENDA RAPIDA PC */}
       {!showTouch && !isSpectator && (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-lg bg-black/70 text-[11px] text-zinc-300 pointer-events-none">
-          PC: Mouse ou WASD para mirar • Clique ou Espaço para atirar (Azul +10 | Ouro +25 | Bomba -10)
+        <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-black/70 border border-white/10 text-[10px] text-zinc-300 pointer-events-none whitespace-nowrap">
+          Mouse/WASD: Mira • Clique/Espaço: Atirar (Rosa +10 | Ouro +25 | Bomba -10)
         </div>
       )}
 
-      {/* BOTOES FLUTUANTES MOBILE */}
       <TouchControls visible={showTouch && !isSpectator} onFireTap={fireLocalShot} />
     </div>
   );
