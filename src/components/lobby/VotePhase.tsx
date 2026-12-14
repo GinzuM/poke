@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Crown, Flame, Play, Timer } from 'lucide-react';
 import { Lobby, LobbyParticipant, LobbyVote, Minigame, MinigameStat } from '@/types/database';
-import { getBadgeTier } from '@/lib/levels';
+import { getBadgeTier, calcBadgeLevel } from '@/lib/levels';
+import { BadgeMedal } from '@/components/profile/BadgeMedal';
 import { AvatarPreviewCanvas } from '@/components/avatar/AvatarPreviewCanvas';
 
 interface VotePhaseProps {
@@ -58,8 +59,11 @@ export function VotePhase({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lobby.status, lobby.current_round, isHost]);
 
+  // Nivel da badge (1-100) calculado do XP, na curva nova de 10 tiers
   const getPlayerLevel = (userId: string, mgId: string) =>
-    allStats.find((s) => s.user_id === userId && s.minigame_id === mgId)?.level ?? 1;
+    calcBadgeLevel(
+      allStats.find((s) => s.user_id === userId && s.minigame_id === mgId)?.xp ?? 0
+    );
 
   const roundVotes = votes.filter((v) => v.round_number === lobby.current_round);
   const totalVotes = roundVotes.length;
@@ -169,7 +173,7 @@ export function VotePhase({
                         }`}
                       >
                         {isBoss && <Crown className="w-3 h-3 text-amber-400" />}
-                        {p.profile?.username}: Lv.{lv}
+                        {p.profile?.username}: {tier.emblem} {tier.display}
                       </span>
                     );
                   })}
@@ -239,7 +243,16 @@ export function VotePhase({
                 )}
                 {p.profile?.username}
               </div>
-              <div className={`text-sm font-black ${tier.textClass}`}>Lv. {lv}</div>
+              <div className="flex justify-center mt-1">
+                <BadgeMedal
+                  minigameId={lobby.current_minigame_id || ''}
+                  tier={tier}
+                  size={44}
+                />
+              </div>
+              <div className={`text-sm font-black ${tier.textClass}`}>
+                {tier.emblem} {tier.display}
+              </div>
             </div>
           );
         })}

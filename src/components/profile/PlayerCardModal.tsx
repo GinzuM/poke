@@ -4,7 +4,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { X, UserPlus, MessageSquare, Trophy, Check, Pencil, Crown, Gamepad2 } from 'lucide-react';
 import { Minigame, MinigameStat, Profile } from '@/types/database';
 import { getSupabase } from '@/lib/supabase/client';
-import { getBadgeTier, xpForNextLevel } from '@/lib/levels';
+import { getBadgeTier, xpForNextLevel, calcBadgeLevel, badgeProgress } from '@/lib/levels';
+import { BadgeMedal } from '@/components/profile/BadgeMedal';
 import { AvatarPreviewCanvas } from '@/components/avatar/AvatarPreviewCanvas';
 
 interface PlayerCardModalProps {
@@ -112,7 +113,7 @@ export function PlayerCardModal({
     () =>
       [...minigames].sort(
         (a, b) =>
-          (statByGame.get(b.id)?.level ?? 1) - (statByGame.get(a.id)?.level ?? 1) ||
+          calcBadgeLevel(statByGame.get(b.id)?.xp ?? 0) - calcBadgeLevel(statByGame.get(a.id)?.xp ?? 0) ||
           (statByGame.get(b.id)?.xp ?? 0) - (statByGame.get(a.id)?.xp ?? 0)
       ),
     [minigames, statByGame]
@@ -289,30 +290,43 @@ export function PlayerCardModal({
             <div className="grid grid-cols-2 gap-2 max-h-64 sm:max-h-72 overflow-y-auto thin-scroll pr-1">
               {sortedGames.map((mg, idx) => {
                 const st = statByGame.get(mg.id);
-                const lv = st?.level ?? 1;
+                const xp = st?.xp ?? 0;
+                const played = (st?.games_played ?? 0) > 0;
+                const prog = badgeProgress(xp);
+                const lv = prog.level;
                 const wins = st?.wins ?? 0;
                 const tier = getBadgeTier(lv);
-                const isBest = idx === 0 && lv > 1;
+                const isBest = idx === 0 && played && lv > 1;
                 return (
                   <div
                     key={mg.id}
-                    className={`rounded-xl border p-2.5 flex items-center justify-between gap-2 ${
+                    className={`rounded-2xl border p-2.5 flex flex-col items-center gap-1 text-center ${
                       isBest
-                        ? 'border-amber-400/70 bg-amber-500/15'
+                        ? 'border-amber-400/80 bg-amber-500/15 shadow-[0_0_18px_rgba(245,197,66,0.25)]'
                         : `${tier.borderClass} ${tier.bgClass}`
-                    }`}
+                    } ${played ? '' : 'opacity-70'}`}
                   >
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-zinc-100 truncate flex items-center gap-1">
-                        {isBest && <Crown className="w-3 h-3 text-amber-400 shrink-0" />}
-                        <span className="truncate">{mg.name}</span>
-                      </div>
-                      <div className="text-[9px] text-zinc-400 uppercase mt-0.5">
-                        {tier.label} • {wins}V
-                      </div>
+                    <BadgeMedal minigameId={mg.id} tier={tier} size={52} dimmed={!played} />
+                    <div className="text-[11px] font-bold text-zinc-100 leading-tight flex items-center gap-1 justify-center">
+                      {isBest && <Crown className="w-3 h-3 text-amber-400 shrink-0" />}
+                      <span>{mg.name}</span>
                     </div>
-                    <div className={`text-lg font-black shrink-0 ${tier.textClass}`}>
-                      {lv}
+                    <div className={`text-[11px] font-black ${tier.textClass}`}>
+                      {tier.emblem} {tier.display}
+                    </div>
+                    <div className="text-[9px] text-zinc-400 uppercase">
+                      {played ? `${wins} vitória${wins === 1 ? '' : 's'} • ${st?.games_played ?? 0} partidas` : 'Ainda não jogou'}
+                    </div>
+                    <div className="w-full">
+                      <div className="h-1.5 rounded-full bg-black/50 overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{ width: `${Math.max(played ? 4 : 0, prog.pct)}%`, background: `linear-gradient(90deg, ${tier.colorDark}, ${tier.colorLight})` }}
+                        />
+                      </div>
+                      <div className="text-[8px] text-zinc-500 mt-0.5">
+                        {prog.maxed ? 'Nível máximo! 👑' : `${xp} / ${prog.nextLevelXp} XP pro próximo nível`}
+                      </div>
                     </div>
                   </div>
                 );
