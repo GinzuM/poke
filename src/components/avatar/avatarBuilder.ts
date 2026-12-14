@@ -1693,6 +1693,113 @@ export function updateCharacterPose(
       rig.heart.position.set(0, 3.6 + Math.sin(t * 3.5) * 0.07, 0.2);
       const hs = 0.55 + Math.sin(t * 5) * 0.07;
       rig.heart.scale.set(hs, hs, hs);
+    } else if (mood === 'mood_sleepy') {
+      // Sonolento: cabeca pesando e caindo, olhos quase fechados, bocejo lento
+      const nod = Math.sin(t * 0.9 + phase);
+      rig.headG.rotation.x = 0.22 + Math.max(0, nod) * 0.18;
+      rig.headG.rotation.z = Math.sin(t * 0.45 + phase) * 0.08;
+      rig.body.rotation.z = Math.sin(t * 0.9 + phase) * 0.03;
+      rig.eyes.forEach((e) => { e.scale.y = 0.22; });
+      rig.brows[0].rotation.z = Math.PI / 2 + 0.3;
+      rig.brows[1].rotation.z = Math.PI / 2 - 0.3;
+      const yawn = Math.max(0, Math.sin(t * 0.9 + phase - 1.2));
+      rig.mouth.scale.set(0.7, 0.6 + yawn * 1.5, 1);
+      rig.armL.rotation.z = -BODY.armRestZ + 0.12;
+      rig.armR.rotation.z = BODY.armRestZ - 0.12;
+    } else if (mood === 'mood_zombie') {
+      // Zumbi: bracos esticados pra frente, arrastando e balancando a cabeca
+      rig.armL.rotation.set(-1.35 + Math.sin(t * 2.2 + phase) * 0.08, 0, -0.12);
+      rig.armR.rotation.set(-1.35 - Math.sin(t * 2.2 + phase) * 0.08, 0, 0.12);
+      rig.headG.rotation.z = 0.28 + Math.sin(t * 1.4 + phase) * 0.06;
+      rig.headG.rotation.x = 0.12;
+      rig.body.rotation.z = Math.sin(t * 1.8 + phase) * 0.07;
+      rig.body.position.y = Math.abs(Math.sin(t * 1.8 + phase)) * 0.03;
+      rig.legL.rotation.x = Math.sin(t * 1.8 + phase) * 0.18;
+      rig.legR.rotation.x = -Math.sin(t * 1.8 + phase) * 0.18;
+      rig.eyes.forEach((e) => { e.scale.y = 0.55; });
+      rig.mouth.scale.set(0.8, -0.5, 1);
+    } else if (mood === 'mood_robot') {
+      // Robo: movimentos travados em degraus, cabeca girando em angulos retos
+      const step = Math.floor((t + phase) * 2.2);
+      const frac = ((t + phase) * 2.2) % 1;
+      const snap = frac < 0.18 ? frac / 0.18 : 1;
+      const angles = [0, 0.5, 0, -0.5];
+      const from = angles[((step % 4) + 4) % 4];
+      const to = angles[(((step + 1) % 4) + 4) % 4];
+      rig.headG.rotation.y = from + (to - from) * snap;
+      rig.headG.rotation.z = 0;
+      const armStep = Math.floor((t + phase) * 2.2 + 1) % 2;
+      rig.armL.rotation.set(armStep ? -0.9 : -0.15, 0, -BODY.armRestZ - 0.25);
+      rig.armR.rotation.set(armStep ? -0.15 : -0.9, 0, BODY.armRestZ + 0.25);
+      rig.body.position.y = Math.abs(Math.sin((t + phase) * Math.PI * 2.2)) * 0.015;
+      rig.mouth.scale.set(0.55, 0.35, 1);
+      rig.brows[0].rotation.z = Math.PI / 2;
+      rig.brows[1].rotation.z = Math.PI / 2;
+    } else if (mood === 'mood_shy') {
+      // Timido: cabeca baixa, maos juntas na frente, balancinho envergonhado
+      rig.headG.rotation.x = 0.3;
+      rig.headG.rotation.z = Math.sin(t * 2.4 + phase) * 0.05;
+      rig.body.rotation.y = Math.sin(t * 1.2 + phase) * 0.14;
+      rig.armL.rotation.set(-0.55, 0, -BODY.armRestZ + 0.55);
+      rig.armR.rotation.set(-0.55, 0, BODY.armRestZ - 0.55);
+      rig.eyes.forEach((e) => { e.scale.y = 0.7; });
+      rig.brows[0].rotation.z = Math.PI / 2 + 0.42;
+      rig.brows[1].rotation.z = Math.PI / 2 - 0.42;
+      rig.mouth.scale.set(0.55, 0.55, 1);
+    } else if (mood === 'mood_evil') {
+      // Diabinho: esfregando as maos, sorriso malvado, inclinado pra frente
+      rig.body.rotation.x = 0.1;
+      rig.headG.rotation.x = -0.08;
+      const rub = Math.sin(t * 9 + phase) * 0.16;
+      rig.armL.rotation.set(-0.75 + rub, 0, -BODY.armRestZ + 0.62);
+      rig.armR.rotation.set(-0.75 - rub, 0, BODY.armRestZ - 0.62);
+      rig.brows[0].rotation.z = Math.PI / 2 - 0.45;
+      rig.brows[1].rotation.z = Math.PI / 2 + 0.45;
+      rig.eyes.forEach((e) => { e.scale.y = 0.62; });
+      rig.mouth.scale.set(1.35, 0.95, 1);
+      rig.body.position.y = Math.abs(Math.sin(t * 4.5 + phase)) * 0.035;
+    } else if (mood === 'mood_party') {
+      // Festeiro: dancinha continua com bracos alternando pro alto
+      const beat = Math.sin(t * 6.2 + phase);
+      rig.body.position.y = Math.abs(Math.sin(t * 6.2 + phase)) * 0.14;
+      rig.body.rotation.z = beat * 0.1;
+      rig.headG.rotation.z = -beat * 0.14;
+      rig.armL.rotation.z = -BODY.armRestZ - 2.1 + Math.max(0, beat) * 0.7;
+      rig.armR.rotation.z = BODY.armRestZ + 2.1 - Math.max(0, -beat) * 0.7;
+      rig.legL.rotation.x = Math.max(0, beat) * 0.35;
+      rig.legR.rotation.x = Math.max(0, -beat) * 0.35;
+      rig.mouth.scale.set(1.3, 1.45, 1);
+      rig.starFx.visible = true;
+      rig.starFx.position.set(Math.sin(t * 3.1 + phase) * 0.55, 3.55 + Math.abs(Math.sin(t * 6.2 + phase)) * 0.16, 0.2);
+      rig.starFx.scale.setScalar(0.5 + Math.abs(beat) * 0.2);
+      rig.starFx.rotation.z = t * 4;
+    } else if (mood === 'mood_zen') {
+      // Zen: flutuando devagar, bracos abertos, respiracao profunda
+      const float = Math.sin(t * 1.15 + phase);
+      rig.body.position.y = 0.16 + float * 0.07;
+      rig.armL.rotation.set(-0.25, 0, -BODY.armRestZ - 0.85);
+      rig.armR.rotation.set(-0.25, 0, BODY.armRestZ + 0.85);
+      rig.legL.rotation.x = -0.5;
+      rig.legR.rotation.x = -0.5;
+      rig.headG.rotation.x = -0.06;
+      rig.headG.rotation.z = Math.sin(t * 0.6 + phase) * 0.03;
+      rig.eyes.forEach((e) => { e.scale.y = 0.16; });
+      rig.brows[0].rotation.z = Math.PI / 2 + 0.28;
+      rig.brows[1].rotation.z = Math.PI / 2 - 0.28;
+      rig.mouth.scale.set(0.7, 0.6, 1);
+    } else if (mood === 'mood_dizzy') {
+      // Tonto: cambaleando em circulo com estrelinha girando na cabeca
+      rig.body.rotation.z = Math.sin(t * 2.6 + phase) * 0.16;
+      rig.body.rotation.x = Math.cos(t * 2.6 + phase) * 0.08;
+      rig.headG.rotation.z = Math.sin(t * 3.4 + phase) * 0.22;
+      rig.armL.rotation.z = -BODY.armRestZ - 0.7 + Math.sin(t * 5.2 + phase) * 0.35;
+      rig.armR.rotation.z = BODY.armRestZ + 0.7 - Math.sin(t * 5.2 + phase) * 0.35;
+      rig.eyes.forEach((e) => { e.scale.y = 0.45; });
+      rig.mouth.scale.set(0.75, -0.45, 1);
+      rig.starFx.visible = true;
+      rig.starFx.position.set(Math.cos(t * 4.2 + phase) * 0.5, 3.5, 0.2 + Math.sin(t * 4.2 + phase) * 0.25);
+      rig.starFx.scale.setScalar(0.55);
+      rig.starFx.rotation.z = t * 7;
     }
     return;
   }

@@ -21,6 +21,7 @@ import {
   Friendship,
   Minigame,
   Profile,
+  ItemCategory,
 } from '@/types/database';
 import { getSupabase } from '@/lib/supabase/client';
 import { normalizeAvatarConfig, PREVIEW_BUDDY_2_AVATAR, PREVIEW_BUDDY_AVATAR } from '@/lib/catalog';
@@ -52,6 +53,7 @@ export default function HomePage() {
   // Provador ao vivo (Editor de Avatar + Loja)
   const [editorDraft, setEditorDraft] = useState<NormalizedAvatarConfig | null>(null);
   const [shopPreviewItem, setShopPreviewItem] = useState<CatalogItem | null>(null);
+  const [shopInitialFilter, setShopInitialFilter] = useState<'all' | ItemCategory>('all');
 
   // Multi-chat 1v1 + contador de nao lidas por amigo
   const [activeDmPeer, setActiveDmPeer] = useState<Profile | null>(null);
@@ -345,13 +347,20 @@ export default function HomePage() {
               ownedIds={ownedIds}
               onChangePreview={setEditorDraft}
               onSaved={(cfg) => setProfile({ ...profile, avatar_config: cfg })}
-              onGoToShop={() => toggleDrawer('shop')}
+              onGoToShop={(category) => {
+                setShopInitialFilter(category ?? 'all');
+                setShopPreviewItem(null);
+                setEditorDraft(null);
+                setActiveDrawer('shop');
+              }}
               onClose={() => toggleDrawer(null)}
             />
           )}
 
           {activeDrawer === 'shop' && (
             <ShopPanel
+              key={shopInitialFilter}
+              initialFilter={shopInitialFilter}
               coins={profile.coins}
               catalog={catalog}
               ownedIds={ownedIds}
