@@ -159,6 +159,11 @@ export default function LoginPage() {
               {loading ? 'Conectando...' : mode === 'login' ? 'Jogar' : 'Cadastrar'}
             </button>
           </form>
+
+          <p className="text-center text-[10px] leading-relaxed text-zinc-400">
+            🔒 Privacidade: seu e-mail é usado só para login e para salvar seu
+            progresso no jogo. Nada de spam, propaganda ou venda dos seus dados.
+          </p>
         </div>
       </div>
     </main>
