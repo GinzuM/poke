@@ -153,8 +153,10 @@ export function PlayerCardModal({
               <Trophy className="w-3.5 h-3.5 text-amber-400" />
               Badges
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {minigames.map((mg) => {
+            <div className="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto thin-scroll pr-1">
+              {[...minigames]
+                .sort((a, b) => (statByGame.get(b.id)?.level ?? 1) - (statByGame.get(a.id)?.level ?? 1))
+                .map((mg) => {
                 const st = statByGame.get(mg.id);
                 const lv = st?.level ?? 1;
                 const tier = getBadgeTier(lv);

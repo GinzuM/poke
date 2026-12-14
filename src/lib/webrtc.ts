@@ -8,7 +8,25 @@ import { RealtimeChannel } from '@supabase/supabase-js';
 export type GamePacket =
   | { type: 'state'; payload: any }
   | { type: 'shot'; from: string; aimX: number; aimY: number; ts: number }
-  | { type: 'aim'; from: string; aimX: number; aimY: number };
+  | { type: 'aim'; from: string; aimX: number; aimY: number }
+  | {
+      type: 'input';
+      from: string;
+      moveX: number;
+      moveY: number;
+      actionA: boolean;
+      actionB: boolean;
+      seq?: number;
+    }
+  | { type: 'pick'; from: string; value: number }
+  | {
+      type: 'beat_hit';
+      from: string;
+      noteId: number;
+      lane: number;
+      offsetMs: number;
+      clientElapsedMs: number;
+    };
 
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
@@ -165,7 +183,6 @@ export class HybridGameTransport {
       }
     });
 
-    // Se algum cliente nao fechou P2P (ex: 4G com CGNAT), garante entrega via Broadcast
     if (sentP2P === 0 || sentP2P < this.peers.size) {
       this.channel.send({
         type: 'broadcast',

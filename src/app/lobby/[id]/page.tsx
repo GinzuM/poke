@@ -36,7 +36,7 @@ import { PlayerCardModal } from '@/components/profile/PlayerCardModal';
 import { LobbyPlayerMenu } from '@/components/lobby/LobbyPlayerMenu';
 import { VotePhase } from '@/components/lobby/VotePhase';
 import { ActivePokeScene, PokeOverlay } from '@/components/lobby/PokeOverlay';
-import { TargetRushMinigame } from '@/components/game/TargetRushMinigame';
+import { MinigameHost } from '@/components/game/MinigameHost';
 
 function ResponsiveLobbyCamera({ count }: { count: number }) {
   const { camera, size } = useThree();
@@ -542,7 +542,7 @@ export default function LobbyPage() {
 
         {/* 3. MINIGAME 3D */}
         {lobby.status === 'playing' && channelRef.current && (
-          <TargetRushMinigame
+          <MinigameHost
             minigameId={lobby.current_minigame_id || 'tiro_ao_alvo'}
             durationSec={currentMinigame?.duration_sec || 30}
             channel={channelRef.current}
