@@ -14,6 +14,8 @@ import { CATEGORY_ICON, CATEGORY_LABEL, itemIcon } from '@/lib/itemIcons';
 import { getSupabase } from '@/lib/supabase/client';
 import { PieceColorPalette } from '@/components/avatar/PieceColorPalette';
 import { CategoryTabBar } from '@/components/CategoryTabBar';
+import { CollapsibleSection } from '@/components/CollapsibleSection';
+import { groupItemsByTheme } from '@/lib/itemThemes';
 
 interface ShopPanelProps {
   coins: number;
@@ -61,6 +63,9 @@ const FILTERS: { id: ShopFilter; label: string; icon: string }[] = [
 ];
 
 const ACTION_CATEGORIES: ItemCategory[] = ['emote', 'poke', 'group_emote'];
+
+// Categorias divididas em subsecoes por tema (src/lib/itemThemes.ts).
+const THEMED_CATEGORIES: ItemCategory[] = ['hair', 'top', 'bottom', 'shoes', 'accessory'];
 
 export function ShopPanel({
   coins,
@@ -266,18 +271,28 @@ export function ShopPanel({
         )}
 
         {sections.map((section) => (
-          <div key={section.category} className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-black uppercase tracking-wider text-zinc-200">
-                {CATEGORY_ICON[section.category]} {CATEGORY_LABEL[section.category]}
-              </span>
-              <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-black text-zinc-300">
-                {section.items.length}
-              </span>
-              <span className="h-px flex-1 bg-white/10" />
-            </div>
-            <div className="grid grid-cols-2 gap-2">{section.items.map(renderCard)}</div>
-          </div>
+          <CollapsibleSection
+            key={`${filter}-${section.category}`}
+            title={`${CATEGORY_ICON[section.category]} ${CATEGORY_LABEL[section.category]}`}
+            count={section.items.length}
+          >
+            {THEMED_CATEGORIES.includes(section.category) ? (
+              <div className="space-y-3 pl-1">
+                {groupItemsByTheme(section.items).map(({ theme, items }) => (
+                  <CollapsibleSection
+                    key={theme.id}
+                    small
+                    title={`${theme.icon} ${theme.label}`}
+                    count={items.length}
+                  >
+                    <div className="grid grid-cols-2 gap-2">{items.map(renderCard)}</div>
+                  </CollapsibleSection>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">{section.items.map(renderCard)}</div>
+            )}
+          </CollapsibleSection>
         ))}
 
         {totalVisible === 0 && (

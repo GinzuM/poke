@@ -15,6 +15,8 @@ import {
 import { itemIcon } from '@/lib/itemIcons';
 import { PieceColorPalette } from '@/components/avatar/PieceColorPalette';
 import { CategoryTabBar } from '@/components/CategoryTabBar';
+import { CollapsibleSection } from '@/components/CollapsibleSection';
+import { groupItemsByTheme } from '@/lib/itemThemes';
 import { getSupabase } from '@/lib/supabase/client';
 
 interface AvatarEditorProps {
@@ -274,16 +276,6 @@ export function AvatarEditor({
     );
   };
 
-  const sectionTitle = (text: string, count: number) => (
-    <div className="flex items-center gap-2 pt-1">
-      <span className="text-[10px] font-black uppercase tracking-wider text-zinc-300">{text}</span>
-      <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-black text-zinc-300">
-        {count}
-      </span>
-      <span className="h-px flex-1 bg-white/10" />
-    </div>
-  );
-
   return (
     <div className="arcade-glass flex h-full min-h-0 flex-col overflow-hidden rounded-2xl">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
@@ -331,14 +323,17 @@ export function AvatarEditor({
               );
               if (items.length === 0) return null;
               return (
-                <div key={section.category} className="space-y-2">
-                  {sectionTitle(`${section.title} — ${section.hint}`, items.length)}
+                <CollapsibleSection
+                  key={section.category}
+                  title={`${section.title} — ${section.hint}`}
+                  count={items.length}
+                >
                   <div className="grid grid-cols-2 gap-2">
                     {items.map((item) =>
                       renderItemCard(item, false, () => onGoToShop(section.category))
                     )}
                   </div>
-                </div>
+                </CollapsibleSection>
               );
             })}
           </>
@@ -403,31 +398,57 @@ export function AvatarEditor({
               />
             )}
 
-            {ownedInTab.length > 0 && (
-              <div className="space-y-2">
-                {sectionTitle('✅ Seus itens', ownedInTab.length)}
-                <div className="grid grid-cols-2 gap-2">
-                  {ownedInTab.map((item) =>
-                    renderItemCard(item, draft[tab] === item.id, () =>
-                      setDraft((d) => ({ ...d, [tab]: item.id }))
-                    )
+            {(['hair', 'top', 'bottom', 'shoes', 'accessory'] as EditorTab[]).includes(tab)
+              ? groupItemsByTheme(itemsInTab).map(({ theme, items }) => (
+                  <CollapsibleSection
+                    key={`${tab}-${theme.id}`}
+                    title={`${theme.icon} ${theme.label}`}
+                    count={items.length}
+                  >
+                    <div className="grid grid-cols-2 gap-2">
+                      {items.map((item) =>
+                        renderItemCard(item, draft[tab] === item.id, () =>
+                          setDraft((d) => ({ ...d, [tab]: item.id }))
+                        )
+                      )}
+                    </div>
+                  </CollapsibleSection>
+                ))
+              : (
+                <>
+                  {ownedInTab.length > 0 && (
+                    <CollapsibleSection
+                      key={`${tab}-seus`}
+                      title="✅ Seus itens"
+                      count={ownedInTab.length}
+                    >
+                      <div className="grid grid-cols-2 gap-2">
+                        {ownedInTab.map((item) =>
+                          renderItemCard(item, draft[tab] === item.id, () =>
+                            setDraft((d) => ({ ...d, [tab]: item.id }))
+                          )
+                        )}
+                      </div>
+                    </CollapsibleSection>
                   )}
-                </div>
-              </div>
-            )}
 
-            {lockedInTab.length > 0 && (
-              <div className="space-y-2">
-                {sectionTitle('🛍️ Na loja — toque para testar', lockedInTab.length)}
-                <div className="grid grid-cols-2 gap-2">
-                  {lockedInTab.map((item) =>
-                    renderItemCard(item, draft[tab] === item.id, () =>
-                      setDraft((d) => ({ ...d, [tab]: item.id }))
-                    )
+                  {lockedInTab.length > 0 && (
+                    <CollapsibleSection
+                      key={`${tab}-loja`}
+                      title="🛍️ Na loja — toque para testar"
+                      count={lockedInTab.length}
+                    >
+                      <div className="grid grid-cols-2 gap-2">
+                        {lockedInTab.map((item) =>
+                          renderItemCard(item, draft[tab] === item.id, () =>
+                            setDraft((d) => ({ ...d, [tab]: item.id }))
+                          )
+                        )}
+                      </div>
+                    </CollapsibleSection>
                   )}
-                </div>
-              </div>
-            )}
+                </>
+              )}
 
             {itemsInTab.length === 0 && (
               <p className="py-8 text-center text-xs font-semibold text-zinc-500">
