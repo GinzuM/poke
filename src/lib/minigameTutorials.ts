@@ -1,7 +1,9 @@
 /**
- * Textos da cutscene de tutorial de cada minigame (nome, objetivo e
- * controles por dispositivo). O MinigameIntro mostra so os controles do
- * aparelho do jogador: PC (teclado/mouse) ou celular (toque).
+ * Dados da cutscene de tutorial de cada minigame (nome, emoji e controles
+ * por dispositivo). Quem ensina a jogar e a simulacao de bots
+ * (BotSimulation); o MinigameIntro mostra so o nome e a linha curta de
+ * controles do aparelho do jogador: PC (teclado/mouse) ou celular (toque).
+ * O campo objective fica como referencia da mecanica, nao e exibido.
  * Mantenha os ids iguais aos do MinigameHost / catalogo do banco.
  */
 

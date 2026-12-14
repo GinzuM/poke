@@ -28,7 +28,7 @@ import { SimonSaysMinigame } from './minigames/SimonSaysMinigame';
 import { BlockRainMinigame } from './minigames/BlockRainMinigame';
 
 export function MinigameHost(props: MinigameProps) {
-  // Cutscene de abertura: tutorial (5s) -> 3... 2... 1... -> GO!!!!
+  // Cutscene de abertura: simulacao de bots (10s) -> 3... 2... 1... -> GO!!!!
   // O minigame so e montado depois do GO. Como cada jogo comeca seu timer,
   // spawns e sincronizacao ao montar, segurar a montagem aqui garante que
   // ninguem pontua nem se mexe antes, e todos largam juntos: o gatilho de
@@ -65,6 +65,7 @@ export function MinigameHost(props: MinigameProps) {
   if (phase !== 'playing') {
     return (
       <MinigameIntro
+        minigameId={props.minigameId}
         tutorial={getMinigameTutorial(props.minigameId)}
         phase={phase}
         countdown={countdown}

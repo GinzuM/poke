@@ -5,6 +5,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { MinigameProps } from '@/types/minigame';
 import { useGameNetworking } from '@/lib/gameSession';
 import { GameHudShell, buildScoreList } from '@/components/game/GameHudShell';
+import { PEDESTAL_COLORS } from '@/lib/catalog';
 
 interface BeatNote {
   id: number;
@@ -172,6 +173,89 @@ function RhythmScene({
   );
 }
 
+/**
+ * Termometro de pontuacao ao vivo: uma barrinha por jogador enchendo
+ * conforme pontua, pra acompanhar os outros durante a musica (nao so no
+ * fim). Os scores/combos de todos ja chegam no snapshot do host
+ * (broadcast a cada ~90ms), entao aqui e so exibicao, sem trafego novo.
+ * Fica na lateral direita, fora das 4 pistas e dos botoes dos tambores.
+ */
+function ScoreThermometer({
+  participants,
+  scores,
+  combos,
+  currentUserId,
+  maxScore,
+}: {
+  participants: MinigameProps['participants'];
+  scores: Record<string, number>;
+  combos: Record<string, number>;
+  currentUserId: string;
+  maxScore: number;
+}) {
+  const active = participants.filter((p) => p.role === 'active');
+  if (active.length === 0) return null;
+  const leader = Math.max(0, ...active.map((p) => scores[p.user_id] || 0));
+  // Escala absoluta (perto do maximo possivel da partitura) pra barra
+  // encher ao longo da musica; se alguem passar da estimativa, a escala
+  // acompanha o lider pra ninguem estourar o termometro.
+  const scale = Math.max(maxScore, leader, 1);
+  const rows = active
+    .map((p, idx) => ({
+      userId: p.user_id,
+      name: p.profile?.username || '...',
+      score: Math.round(scores[p.user_id] || 0),
+      combo: combos[p.user_id] || 0,
+      color: PEDESTAL_COLORS[idx % PEDESTAL_COLORS.length],
+      isMe: p.user_id === currentUserId,
+    }))
+    .sort((a, b) => b.score - a.score);
+
+  return (
+    <div className="absolute right-1.5 sm:right-3 top-[20%] z-30 w-[92px] sm:w-[148px] rounded-2xl bg-black/60 border border-violet-400/35 backdrop-blur-md px-2 py-2 pointer-events-none shadow-xl">
+      <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-violet-300 text-center">
+        🌡️ Pontuação
+      </div>
+      <div className="mt-1.5 space-y-1.5">
+        {rows.map((r, pos) => (
+          <div
+            key={r.userId}
+            className={`rounded-lg px-1.5 py-1 ${
+              r.isMe ? 'bg-amber-950/70 ring-1 ring-amber-400' : 'bg-white/5'
+            }`}
+          >
+            <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-black leading-none">
+              <span className="text-zinc-400 shrink-0">{pos + 1}º</span>
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: r.color }}
+              />
+              <span className="truncate text-white">{r.isMe ? 'Você' : r.name}</span>
+              {r.combo >= 5 && (
+                <span className="ml-auto shrink-0 text-orange-300">🔥{r.combo}x</span>
+              )}
+            </div>
+            <div className="mt-1 flex items-center gap-1.5">
+              <div className="flex-1 h-2.5 rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-[width] duration-300 ease-out"
+                  style={{
+                    width: `${Math.min(100, (r.score / scale) * 100)}%`,
+                    background: `linear-gradient(90deg, ${r.color}, #fbbf24)`,
+                  }}
+                />
+              </div>
+              <span className="text-[10px] sm:text-[11px] font-black text-amber-300 shrink-0 tabular-nums">
+                {r.score}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function RhythmDrumMinigame({
   durationSec,
   channel,
@@ -212,10 +296,12 @@ export function RhythmDrumMinigame({
   const [hud, setHud] = useState<{
     timeLeft: number;
     scores: Record<string, number>;
+    combos: Record<string, number>;
     combo: number;
   }>({
     timeLeft: durationSec,
     scores: snapRef.current.scores,
+    combos: snapRef.current.combos,
     combo: 0,
   });
 
@@ -240,6 +326,7 @@ export function RhythmDrumMinigame({
         setHud({
           timeLeft: s.timeLeft,
           scores: { ...s.scores },
+          combos: { ...s.combos },
           combo: s.combos[currentUserId] || 0,
         });
       } else if (pkt.type === 'beat_hit' && isHost) {
@@ -334,6 +421,7 @@ export function RhythmDrumMinigame({
       setHud({
         timeLeft: snap.timeLeft,
         scores: { ...snap.scores },
+        combos: { ...snap.combos },
         combo: snap.combos[currentUserId] || 0,
       });
     }
@@ -361,7 +449,15 @@ export function RhythmDrumMinigame({
       pcHint="PC: Teclas D / F / J / K • Celular: Toque nos 4 tambores abaixo"
       showTouchControls={false}
       overlayExtra={
-        !isSpectator ? (
+        <>
+          <ScoreThermometer
+            participants={participants}
+            scores={hud.scores}
+            combos={hud.combos}
+            currentUserId={currentUserId}
+            maxScore={notes.length * 26}
+          />
+          {!isSpectator && (
           <div
             className="absolute inset-x-3 bottom-8 z-30 grid grid-cols-4 gap-2 max-w-xl mx-auto"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
@@ -386,7 +482,8 @@ export function RhythmDrumMinigame({
               </button>
             ))}
           </div>
-        ) : null
+          )}
+        </>
       }
     >
       <Canvas dpr={[1, 1.5]} camera={{ position: [0, 5.8, 7.6], fov: 46 }}>
