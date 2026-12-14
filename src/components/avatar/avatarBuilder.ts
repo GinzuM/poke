@@ -837,17 +837,38 @@ function garmentCollar(ctx: TopCtx, color: number) {
   return c;
 }
 
-function garmentSleeves(ctx: TopCtx, type: 'none' | 'short' | 'long' | 'puff', color: number, cuffColor?: number) {
+// Ombreira compartilhada: cobre a articulacao do ombro (pivo do braco).
+// A capsula de pele do braco sobe ~0.09 acima do pivo e o torso da roupa
+// termina na altura do ombro, entao sem esta esfera a pele vazava por cima
+// da manga (principalmente manga longa, cujo topo fica abaixo do pivo).
+// Como ela vive no grupo da manga (filho do braco), acompanha qualquer pose.
+function garmentShoulderCap(arm: THREE.Group, mat: THREE.Material, r = 0.24) {
+  ball(arm, r, mat, 0, -0.02, 0, 1, 0.95, 1, 1.05);
+}
+
+function garmentSleeves(
+  ctx: TopCtx,
+  type: 'none' | 'strap' | 'short' | 'long' | 'puff',
+  color: number,
+  cuffColor?: number
+) {
   if (type === 'none') return;
   [ctx.sleeveL, ctx.sleeveR].forEach((arm) => {
-    if (type === 'short') {
+    if (type === 'strap') {
+      // Regata: alca sobre o ombro, braco de fora sem corte feio na juncao.
+      ball(arm, 0.215, toon(color), 0, 0.01, 0, 0.92, 0.72, 1, 1.05);
+    } else if (type === 'short') {
+      garmentShoulderCap(arm, toon(color), 0.238);
       capsule(arm, 0.225, 0.13, toon(color), 0, -0.15, 0, 1.05);
       ring(arm, 0.2, 0.038, toon(cuffColor ?? color), 0, -0.3, 0, 1.05);
     } else if (type === 'long') {
+      garmentShoulderCap(arm, toon(color));
       capsule(arm, 0.2, 0.42, toon(color), 0, -0.36, 0, 1.05);
       ring(arm, 0.168, 0.038, toon(cuffColor ?? color), 0, -0.6, 0, 1.05);
     } else if (type === 'puff') {
-      ball(arm, 0.275, toon(color), 0, -0.14, 0, 1, 0.92, 1, 1.05);
+      // Manga bufante ja e a propria ombreira: maior e mais alta para
+      // cobrir a articulacao sem deixar pele aparecendo por cima.
+      ball(arm, 0.29, toon(color), 0, -0.11, 0, 1, 0.94, 1, 1.05);
       ring(arm, 0.18, 0.038, toon(cuffColor ?? color), 0, -0.33, 0, 1.05);
     }
   });
@@ -863,6 +884,7 @@ const TOP_BUILDERS: Record<string, (ctx: TopCtx) => void> = {
   top_tank(ctx) {
     garmentTorso(ctx, 0xf8fafc, 0xd8dee9);
     garmentCollar(ctx, 0xff6b7a);
+    garmentSleeves(ctx, 'strap', 0xf8fafc);
     const stripe = ring(ctx.torso, 0.548, 0.068, toon(0xff6b7a), 0, 1.24, 0);
     stripe.scale.set(1, 0.84, 1);
     const stripe2 = ring(ctx.torso, 0.548, 0.032, toon(0x3b82f6), 0, 1.13, 0);
@@ -938,6 +960,7 @@ const TOP_BUILDERS: Record<string, (ctx: TopCtx) => void> = {
     t.scale.set(1, 1, 0.84);
     garmentCollar(ctx, 0x7f1d1d);
     [ctx.sleeveL, ctx.sleeveR].forEach((arm) => {
+      garmentShoulderCap(arm, plaid);
       capsule(arm, 0.2, 0.42, plaid, 0, -0.36, 0, 1.05);
       ring(arm, 0.168, 0.038, toon(0x1f1215), 0, -0.6, 0, 1.05);
     });

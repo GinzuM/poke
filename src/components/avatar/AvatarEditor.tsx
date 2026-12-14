@@ -14,6 +14,7 @@ import {
 } from '@/lib/catalog';
 import { itemIcon } from '@/lib/itemIcons';
 import { PieceColorPalette } from '@/components/avatar/PieceColorPalette';
+import { CategoryTabBar } from '@/components/CategoryTabBar';
 import { getSupabase } from '@/lib/supabase/client';
 
 interface AvatarEditorProps {
@@ -308,21 +309,13 @@ export function AvatarEditor({
         </div>
       </div>
 
-      <div className="flex shrink-0 touch-pan-x gap-2 overflow-x-auto overscroll-x-contain px-3 pb-2 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-2xl px-4 py-2.5 text-sm font-bold transition ${
-              tab === t.id
-                ? 'bg-violet-600 font-black text-white shadow-lg shadow-violet-600/30'
-                : 'bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <span aria-hidden className="text-base">{t.icon}</span> {t.label}
-          </button>
-        ))}
-      </div>
+      <CategoryTabBar
+        tabs={TABS}
+        value={tab}
+        onChange={setTab}
+        activeClassName="bg-violet-600 font-black text-white shadow-lg shadow-violet-600/30"
+        ariaLabel="Categorias do avatar"
+      />
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y [scrollbar-width:auto] [scrollbar-color:rgba(167,139,250,0.75)_rgba(255,255,255,0.06)] [&::-webkit-scrollbar]:w-3.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-white/5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-violet-400/70 [&::-webkit-scrollbar-thumb:hover]:bg-violet-300/90 space-y-3 scroll-smooth p-3 pr-2">
         {tab === 'emotes' ? (

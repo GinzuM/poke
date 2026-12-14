@@ -13,6 +13,7 @@ import {
 import { CATEGORY_ICON, CATEGORY_LABEL, itemIcon } from '@/lib/itemIcons';
 import { getSupabase } from '@/lib/supabase/client';
 import { PieceColorPalette } from '@/components/avatar/PieceColorPalette';
+import { CategoryTabBar } from '@/components/CategoryTabBar';
 
 interface ShopPanelProps {
   coins: number;
@@ -233,21 +234,13 @@ export function ShopPanel({
         </div>
       </div>
 
-      <div className="flex shrink-0 touch-pan-x gap-2 overflow-x-auto overscroll-x-contain px-3 pb-2 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {FILTERS.map((c) => (
-          <button
-            key={c.id}
-            onClick={() => setFilter(c.id)}
-            className={`flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-2xl px-4 py-2.5 text-sm font-bold transition ${
-              filter === c.id
-                ? 'bg-amber-500 font-black text-zinc-950 shadow-lg shadow-amber-500/25'
-                : 'bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <span aria-hidden className="text-base">{c.icon}</span> {c.label}
-          </button>
-        ))}
-      </div>
+      <CategoryTabBar
+        tabs={FILTERS}
+        value={filter}
+        onChange={setFilter}
+        activeClassName="bg-amber-500 font-black text-zinc-950 shadow-lg shadow-amber-500/25"
+        ariaLabel="Categorias da loja"
+      />
 
       {error && (
         <div className="mx-3 mt-2 shrink-0 rounded-xl border border-red-500/40 bg-red-950/70 p-2 text-[11px] text-red-200">
