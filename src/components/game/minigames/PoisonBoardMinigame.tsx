@@ -88,11 +88,22 @@ function PoisonScene({
           <group
             key={tile.id}
             position={[x, 0, z]}
-            onClick={(e) => {
+            onPointerDown={(e) => {
+              // PointerDown (e nao Click) para responder no toque/clique,
+              // sem esperar soltar o dedo/mouse.
               e.stopPropagation();
               if (snap.phase === 'pick' && tile.status === 'hidden') {
                 onSelectTile(tile.id);
               }
+            }}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              if (snap.phase === 'pick' && tile.status === 'hidden') {
+                document.body.style.cursor = 'pointer';
+              }
+            }}
+            onPointerOut={() => {
+              document.body.style.cursor = '';
             }}
           >
             {/* Pratinho base */}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Crosshair, Zap, ArrowUp } from 'lucide-react';
 import { clampMoveVector, inputState } from '@/lib/input';
 
@@ -32,6 +32,31 @@ export function TouchControls({
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const [pressingA, setPressingA] = useState(false);
   const [pressingB, setPressingB] = useState(false);
+
+  // Se esconder/desmontar no meio do toque (virar espectador, alternar
+  // PC/Touch segurando o joystick), zera o input para nao ficar "grudado".
+  useEffect(() => {
+    if (!visible) {
+      inputState.moveX = 0;
+      inputState.moveY = 0;
+      inputState.actionA = false;
+      inputState.actionB = false;
+      pointerIdRef.current = null;
+      setKnob({ x: 0, y: 0 });
+      setPressingA(false);
+      setPressingB(false);
+    }
+  }, [visible]);
+
+  useEffect(
+    () => () => {
+      inputState.moveX = 0;
+      inputState.moveY = 0;
+      inputState.actionA = false;
+      inputState.actionB = false;
+    },
+    []
+  );
 
   if (!visible) return null;
 
