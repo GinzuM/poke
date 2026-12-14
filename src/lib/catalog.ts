@@ -7,6 +7,9 @@ export const DEFAULT_AVATAR: NormalizedAvatarConfig = {
   top: 'top_tshirt',
   bottom: 'bottom_jeans',
   shoes: 'shoe_sneakers',
+  topColor: 'dye_original',
+  bottomColor: 'dye_original',
+  shoesColor: 'dye_original',
   accessory: 'acc_none',
   mood: 'mood_happy',
 };
@@ -18,6 +21,9 @@ export const PREVIEW_BUDDY_AVATAR: NormalizedAvatarConfig = {
   top: 'top_bomber',
   bottom: 'bottom_pleated_skirt',
   shoes: 'shoe_high_tops',
+  topColor: 'dye_pink',
+  bottomColor: 'dye_original',
+  shoesColor: 'dye_white',
   accessory: 'acc_bow',
   mood: 'mood_happy',
 };
@@ -29,6 +35,9 @@ export const PREVIEW_BUDDY_2_AVATAR: NormalizedAvatarConfig = {
   top: 'top_cyber',
   bottom: 'bottom_cyber_pants',
   shoes: 'shoe_roller',
+  topColor: 'dye_original',
+  bottomColor: 'dye_original',
+  shoesColor: 'dye_purple',
   accessory: 'acc_sunglasses',
   mood: 'mood_cool',
 };
@@ -57,6 +66,24 @@ export const HAIR_COLOR_HEX: Record<string, string> = {
   color_white: '#f2f0f5',
 };
 
+// Tinturas de roupa: a mesma tintura comprada serve para superior, inferior e sapatos.
+// dye_original = sem tintura, mantem as cores originais da peca.
+export const CLOTHES_DYE_HEX: Record<string, string> = {
+  dye_original: '#e5e7eb',
+  dye_black: '#2b2135',
+  dye_white: '#f8fafc',
+  dye_brown: '#8a5632',
+  dye_red: '#dc2626',
+  dye_orange: '#f28c28',
+  dye_yellow: '#f2c94c',
+  dye_green: '#58b368',
+  dye_mint: '#3fd9a4',
+  dye_blue: '#4a7dff',
+  dye_purple: '#8b5cf6',
+  dye_pink: '#ff7eb6',
+  dye_gold: '#f2a93b',
+};
+
 const LEGACY_OUTFIT_MAP: Record<string, { top: string; bottom: string }> = {
   outfit_default: { top: 'top_tshirt', bottom: 'bottom_jeans' },
   outfit_hoodie: { top: 'top_hoodie_dark', bottom: 'bottom_sweatpants' },
@@ -75,6 +102,9 @@ export function normalizeAvatarConfig(cfg?: AvatarConfig | null): NormalizedAvat
     top: cfg.top || legacy?.top || DEFAULT_AVATAR.top,
     bottom: cfg.bottom || legacy?.bottom || DEFAULT_AVATAR.bottom,
     shoes: cfg.shoes || DEFAULT_AVATAR.shoes,
+    topColor: cfg.topColor || DEFAULT_AVATAR.topColor,
+    bottomColor: cfg.bottomColor || DEFAULT_AVATAR.bottomColor,
+    shoesColor: cfg.shoesColor || DEFAULT_AVATAR.shoesColor,
     accessory: cfg.accessory || DEFAULT_AVATAR.accessory,
     mood: cfg.mood || DEFAULT_AVATAR.mood,
   };
@@ -88,6 +118,7 @@ export const POKE_LABELS: Record<string, string> = {
   poke_fistbump: 'deu um soquinho em',
   poke_push: 'deu um empurrão em',
   poke_bonk: 'deu um cascudo em',
+  poke_bonk_hammer: 'deu um BONK! de martelão em',
   poke_tickle: 'fez cócegas em',
   poke_heart: 'mandou um coração para',
   poke_scare: 'deu um susto em',
@@ -103,6 +134,7 @@ export const POKE_LABELS: Record<string, string> = {
   group_spin_sync: 'puxou Pirueta em Grupo!',
   group_cheer: 'levantou a Torcida Geral!',
   group_conga: 'puxou a Dança Coletiva!',
+  group_bonk: 'soltou o BONK Coletivo nos escolhidos!',
   // Emotes Solo
   emote_wave: 'acenou para a sala!',
   emote_jump: 'deu um pulão!',

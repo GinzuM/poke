@@ -12,12 +12,16 @@ export interface ActivePokeScene {
   sender: Profile;
   target?: Profile | null;
   groupMembers?: Profile[];
+  // Bonk Coletivo: ids dos alvos escolhidos (groupMembers guarda os perfis deles)
+  targetIds?: string[];
 }
 
 export function PokeOverlay({ scene }: { scene: ActivePokeScene | null }) {
   if (!scene) return null;
   const verb = POKE_LABELS[scene.itemId] || 'reagiu com';
-  const isGroup = isGroupEmoteId(scene.itemId) && (scene.groupMembers?.length || 0) >= 2;
+  const isBonkColetivo = scene.itemId === 'group_bonk';
+  const isGroup =
+    !isBonkColetivo && isGroupEmoteId(scene.itemId) && (scene.groupMembers?.length || 0) >= 2;
   const isPair = !isGroup && Boolean(scene.target);
   const groupSlice = isGroup ? (scene.groupMembers || []).slice(0, 4) : [];
 
@@ -32,7 +36,29 @@ export function PokeOverlay({ scene }: { scene: ActivePokeScene | null }) {
           <directionalLight position={[3, 6, 4.5]} intensity={1.3} />
           <pointLight position={[-3, 2, -2]} intensity={0.9} color="#ff6b9d" />
 
-          {isGroup ? (
+          {isBonkColetivo ? (
+            <>
+              <ChibiAvatar3D
+                config={scene.sender.avatar_config}
+                position={[-1.05, -0.68, 0]}
+                rotation={[0, 0.35, 0]}
+                scale={0.84}
+                pokeAnimation={scene.itemId}
+                pokeRole="sender"
+              />
+              {(scene.groupMembers || []).slice(0, 3).map((prof, idx) => (
+                <ChibiAvatar3D
+                  key={prof.id}
+                  config={prof.avatar_config}
+                  position={[-0.1 + idx * 0.82, -0.68, 0]}
+                  scale={0.84}
+                  pokeAnimation={scene.itemId}
+                  pokeRole="group"
+                  groupIndex={idx}
+                />
+              ))}
+            </>
+          ) : isGroup ? (
             groupSlice.map((prof, idx) => {
               const n = groupSlice.length;
               const x = (idx - (n - 1) / 2) * 0.92;

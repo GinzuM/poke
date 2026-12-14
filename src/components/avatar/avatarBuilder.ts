@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { NormalizedAvatarConfig } from '@/types/database';
-import { HAIR_COLOR_HEX } from '@/lib/catalog';
+import { CLOTHES_DYE_HEX, HAIR_COLOR_HEX } from '@/lib/catalog';
 
 export const CHAR_SCALE = 0.46;
 
@@ -63,6 +63,44 @@ function shadeOf(mat: THREE.MeshToonMaterial, factor: number): THREE.MeshToonMat
   const m = mat.clone();
   m.color = mat.color.clone().multiplyScalar(factor);
   return m;
+}
+
+// Tintura de roupa: troca o matiz das cores saturadas da peca pelo matiz da
+// tintura, preservando luminosidade (sombras/detalhes continuam) e deixando
+// neutros (branco/preto/cinza: solas, golas, camisa do terno) intactos.
+// dye_original nao mexe em nada. Materiais compartilhados (pele) sao pulados.
+function applyDye(groups: THREE.Group[], dyeId: string, skip: THREE.Material[]) {
+  if (!dyeId || dyeId === 'dye_original') return;
+  const hex = CLOTHES_DYE_HEX[dyeId];
+  if (!hex) return;
+  const dye = new THREE.Color(hex);
+  const dyeHsl = { h: 0, s: 0, l: 0 };
+  dye.getHSL(dyeHsl);
+  const seen = new Set<string>();
+  groups.forEach((g) => {
+    g.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      mats.forEach((mat) => {
+        if (!mat || mat === sharedOutlineMat || skip.includes(mat)) return;
+        if (seen.has(mat.uuid)) return;
+        seen.add(mat.uuid);
+        const m = mat as THREE.MeshToonMaterial;
+        if (!m.color) return;
+        if ((m as any).map) {
+          // Textura (ex.: xadrez da flanela): tinge multiplicando por uma
+          // versao clara da tintura, sem apagar o desenho.
+          m.color.copy(dye).lerp(new THREE.Color(0xffffff), 0.45);
+          return;
+        }
+        const hsl = { h: 0, s: 0, l: 0 };
+        m.color.getHSL(hsl);
+        if (hsl.s < 0.12) return; // neutro = trim, preserva
+        m.color.setHSL(dyeHsl.h, Math.max(hsl.s, dyeHsl.s * 0.85), hsl.l);
+      });
+    });
+  });
 }
 
 function outlined(mesh: THREE.Mesh, grow = 1.045): THREE.Mesh {
@@ -1211,6 +1249,8 @@ export interface CharacterRig {
   mouth: THREE.Mesh;
   heart: THREE.Mesh;
   starFx: THREE.Mesh;
+  hammer: THREE.Group;
+  bonkStars: THREE.Group;
   tears: THREE.Mesh[];
   getHalo: () => THREE.Mesh | null;
   applyConfig: (cfg: NormalizedAvatarConfig) => void;
@@ -1350,6 +1390,71 @@ export function buildCharacterRig(initialCfg: NormalizedAvatarConfig): Character
   );
   starFx.visible = false;
 
+  // Martelao cartoon do Bonk!: pivot no fim do cabo, cabeca cilindrica grande.
+  // Fica invisivel e so aparece na animacao poke_bonk_hammer / group_bonk.
+  const hammer = new THREE.Group();
+  {
+    const handle = capsule(hammer, 0.085, 0.85, toon(0xb5763a), 0, 0.55, 0, 1.05);
+    handle.rotation.z = 0.0;
+    ball(hammer, 0.11, toon(0x8a5632), 0, 0.02, 0, 1, 1, 1, 1.05);
+    const head = addMesh(
+      hammer,
+      new THREE.CylinderGeometry(0.42, 0.42, 0.95, 24),
+      toon(0xff4757),
+      0,
+      1.28,
+      0,
+      1.04
+    );
+    head.rotation.z = Math.PI / 2;
+    [-0.47, 0.47].forEach((x) => {
+      const cap = addMesh(
+        hammer,
+        new THREE.CylinderGeometry(0.44, 0.44, 0.12, 24),
+        toon(0xffc94d),
+        x,
+        1.28,
+        0,
+        1.04
+      );
+      cap.rotation.z = Math.PI / 2;
+    });
+    const band = addMesh(
+      hammer,
+      new THREE.CylinderGeometry(0.435, 0.435, 0.2, 24),
+      toon(0xffffff),
+      0,
+      1.28,
+      0,
+      1.03
+    );
+    band.rotation.z = Math.PI / 2;
+  }
+  hammer.visible = false;
+  fx.add(hammer);
+
+  // Estrelinhas que giram ao redor da cabeca do alvo amassado
+  const bonkStars = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const st = addMesh(
+      bonkStars,
+      new THREE.ExtrudeGeometry(starShape(5, 0.16, 0.075), {
+        depth: 0.05,
+        bevelEnabled: true,
+        bevelSize: 0.015,
+        bevelThickness: 0.015,
+      }),
+      toon(0xffc94d),
+      0,
+      0,
+      0,
+      1.05
+    );
+    st.name = `bonkStar${i}`;
+  }
+  bonkStars.visible = false;
+  fx.add(bonkStars);
+
   const tears = [-1, 1].map((s) => {
     const tear = addMesh(fx, new THREE.ConeGeometry(0.06, 0.16, 10), basic(0x5ec8ff, 0.9), 0.3 * s, HEAD.y - 0.15, 0.72);
     tear.rotation.x = Math.PI;
@@ -1389,26 +1494,29 @@ export function buildCharacterRig(initialCfg: NormalizedAvatarConfig): Character
     });
   }
 
-  function rebuildTop(topId: string) {
+  function rebuildTop(topId: string, dyeId: string) {
     disposeGroupChildren(topGroup);
     disposeGroupChildren(armL.sleeve);
     disposeGroupChildren(armR.sleeve);
     (TOP_BUILDERS[topId] || TOP_BUILDERS.top_tshirt)({ torso: topGroup, sleeveL: armL.sleeve, sleeveR: armR.sleeve });
+    applyDye([topGroup, armL.sleeve, armR.sleeve], dyeId, [skinMat, hairMat]);
   }
 
-  function rebuildBottom(bottomId: string) {
+  function rebuildBottom(bottomId: string, dyeId: string) {
     disposeGroupChildren(bottomGroup);
     disposeGroupChildren(legL.pant);
     disposeGroupChildren(legR.pant);
     (BOTTOM_BUILDERS[bottomId] || BOTTOM_BUILDERS.bottom_jeans)({ hips: bottomGroup, pantL: legL.pant, pantR: legR.pant });
+    applyDye([bottomGroup, legL.pant, legR.pant], dyeId, [skinMat, hairMat]);
   }
 
-  function rebuildShoes(shoeId: string) {
+  function rebuildShoes(shoeId: string, dyeId: string) {
     disposeGroupChildren(legL.shoe);
     disposeGroupChildren(legR.shoe);
     const fn = SHOE_BUILDERS[shoeId] || SHOE_BUILDERS.shoe_sneakers;
     fn({ group: legL.shoe, side: -1, skinMat });
     fn({ group: legR.shoe, side: 1, skinMat });
+    applyDye([legL.shoe, legR.shoe], dyeId, [skinMat, hairMat]);
   }
 
   function applyConfig(cfg: NormalizedAvatarConfig) {
@@ -1433,19 +1541,22 @@ export function buildCharacterRig(initialCfg: NormalizedAvatarConfig): Character
       loaded.accessory = cfg.accessory;
     }
 
-    if (loaded.top !== cfg.top) {
-      rebuildTop(cfg.top);
+    if (loaded.top !== cfg.top || loaded.topColor !== cfg.topColor) {
+      rebuildTop(cfg.top, cfg.topColor);
       loaded.top = cfg.top;
+      loaded.topColor = cfg.topColor;
     }
 
-    if (loaded.bottom !== cfg.bottom) {
-      rebuildBottom(cfg.bottom);
+    if (loaded.bottom !== cfg.bottom || loaded.bottomColor !== cfg.bottomColor) {
+      rebuildBottom(cfg.bottom, cfg.bottomColor);
       loaded.bottom = cfg.bottom;
+      loaded.bottomColor = cfg.bottomColor;
     }
 
-    if (loaded.shoes !== cfg.shoes) {
-      rebuildShoes(cfg.shoes);
+    if (loaded.shoes !== cfg.shoes || loaded.shoesColor !== cfg.shoesColor) {
+      rebuildShoes(cfg.shoes, cfg.shoesColor);
       loaded.shoes = cfg.shoes;
+      loaded.shoesColor = cfg.shoesColor;
     }
 
     loaded.mood = cfg.mood;
@@ -1466,6 +1577,8 @@ export function buildCharacterRig(initialCfg: NormalizedAvatarConfig): Character
     mouth,
     heart,
     starFx,
+    hammer,
+    bonkStars,
     tears,
     getHalo: () => haloRef,
     applyConfig,
@@ -1533,6 +1646,8 @@ export function updateCharacterPose(
   rig.brows[1].rotation.z = Math.PI / 2 - 0.18;
   rig.heart.visible = false;
   rig.starFx.visible = false;
+  rig.hammer.visible = false;
+  rig.bonkStars.visible = false;
   rig.tears.forEach((tear) => {
     tear.visible = false;
   });
@@ -1584,9 +1699,91 @@ export function updateCharacterPose(
 
   const e = animElapsed;
 
+  // Bonk!: martelao cai na cabeca, alvo amassa com estrelinhas girando e
+  // depois volta com elasticidade. delay escalona os alvos no coletivo.
+  const applyBonkTarget = (delay: number) => {
+    const local = e - delay;
+    if (local < 0) {
+      // esperando a vez: bracinhos pra cima de susto
+      rig.armL.rotation.z = -BODY.armRestZ - 1.6;
+      rig.armR.rotation.z = BODY.armRestZ + 1.6;
+      rig.eyes.forEach((eye) => { eye.scale.y = 1.15; });
+      return;
+    }
+    const cycle = local % 2.2;
+    const raise = Math.min(cycle / 0.45, 1);
+    const slam = cycle < 0.45 ? 0 : Math.min((cycle - 0.45) / 0.17, 1);
+    const slamEase = slam * slam;
+    const hold = cycle >= 0.62 && cycle < 1.55 ? 1 : 0;
+    const recover =
+      cycle < 1.55 ? 0 : Math.min((cycle - 1.55) / 0.65, 1);
+    // squash: entra rapido no impacto, segura amassado, volta com overshoot
+    let squash = 0;
+    if (cycle >= 0.62 && cycle < 1.55) squash = 1;
+    else if (cycle >= 1.55) {
+      const r = recover;
+      squash = Math.max(0, (1 - r) * Math.cos(r * Math.PI * 1.6));
+    }
+    const sy = 1 - squash * 0.3;
+    rig.body.scale.set(1 + squash * 0.24, sy, 1 + squash * 0.24);
+    rig.headG.rotation.z = Math.sin(e * 16) * squash * 0.1;
+    rig.armL.rotation.z = -BODY.armRestZ - squash * 1.5;
+    rig.armR.rotation.z = BODY.armRestZ + squash * 1.5;
+    rig.eyes.forEach((eye) => { eye.scale.y = 1 - squash * 0.65; });
+    rig.mouth.scale.set(1 + squash * 0.3, 1 - squash * 0.55, 1);
+
+    // martelo: surge erguido, desce no impacto e some depois de bater
+    const hammerGone = cycle > 1.05;
+    rig.hammer.visible = !hammerGone;
+    if (!hammerGone) {
+      const pop = 0.6 + 0.4 * Math.min(raise * 2, 1);
+      const lift = cycle > 0.8 ? (cycle - 0.8) / 0.25 : 0;
+      rig.hammer.scale.setScalar(pop * (1 - lift * 0.7));
+      rig.hammer.position.set(0.95, 2.55 + lift * 0.7, 0.15);
+      rig.hammer.rotation.z = -0.35 + raise * 0.15 + slamEase * 1.2 - lift * 0.5;
+      rig.hammer.rotation.x = 0.12;
+    }
+
+    // estrelinhas girando ao redor da cabeca enquanto esta amassado
+    if (hold || (cycle >= 1.55 && squash > 0.25)) {
+      rig.bonkStars.visible = true;
+      rig.bonkStars.children.forEach((st, i) => {
+        const ang = e * 5.2 + (i * Math.PI * 2) / 3;
+        st.position.set(
+          Math.cos(ang) * 0.88,
+          3.02 + Math.sin(e * 7 + i * 2.1) * 0.1,
+          0.25 + Math.sin(ang) * 0.42
+        );
+        st.rotation.z = e * 9 + i;
+        const sc = 0.85 + Math.sin(e * 8 + i * 2) * 0.2;
+        st.scale.setScalar(sc);
+      });
+    }
+  };
+
+  const applyBonkSender = () => {
+    // quem mandou aponta e ri
+    const bounce = Math.abs(Math.sin(e * 7));
+    rig.body.position.y = bounce * 0.14;
+    rig.body.rotation.x = -0.12;
+    rig.headG.rotation.x = -0.22 + Math.sin(e * 13) * 0.05;
+    rig.armR.rotation.set(-1.35, 0, BODY.armRestZ - 0.15);
+    rig.armL.rotation.set(-0.7, 0, -BODY.armRestZ + 0.4);
+    rig.eyes.forEach((eye) => { eye.scale.y = 0.35; });
+    rig.mouth.scale.set(1.35, 1.8, 1);
+  };
+
   // =========================================================================
   // 3A. EMOTES EM GRUPO (2+ / SALA INTEIRA)
   // =========================================================================
+  if (pokeAnimation === 'group_bonk') {
+    // Multi-alvo: todos os outros jogadores tomam o martelao, escalonado
+    // pelo groupIndex. Quem disparou vem como 'sender' e fica rindo.
+    if (pokeRole === 'sender') applyBonkSender();
+    else applyBonkTarget(groupIndex * 0.18);
+    return;
+  }
+
   if (pokeAnimation === 'group_ola') {
     // Onda sincronizada passando jogador por jogador conforme groupIndex
     const delay = groupIndex * 0.22;
@@ -1877,6 +2074,9 @@ export function updateCharacterPose(
       const hs = 0.72 * (1 + Math.sin(e * 6) * 0.1);
       rig.heart.scale.set(hs, hs, hs);
     }
+  } else if (pokeAnimation === 'poke_bonk_hammer') {
+    if (pokeRole === 'sender') applyBonkSender();
+    else applyBonkTarget(0);
   } else if (pokeAnimation === 'emote_bonk' || pokeAnimation === 'poke_bonk') {
     const cycle = e % 1.45;
     const raise = Math.min(cycle / 0.42, 1);

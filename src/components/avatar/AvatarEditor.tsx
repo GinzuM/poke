@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Lock, Check, Save, Sparkles, X, Shuffle } from 'lucide-react';
 import { AvatarConfig, CatalogItem, NormalizedAvatarConfig } from '@/types/database';
-import { HAIR_COLOR_HEX, normalizeAvatarConfig, SKIN_PALETTE } from '@/lib/catalog';
+import { CLOTHES_DYE_HEX, HAIR_COLOR_HEX, normalizeAvatarConfig, SKIN_PALETTE } from '@/lib/catalog';
 import { getSupabase } from '@/lib/supabase/client';
 
 interface AvatarEditorProps {
@@ -42,6 +42,13 @@ export function AvatarEditor({
   const isUnlocked = (item: CatalogItem) => item.is_default || ownedIds.has(item.id);
   const itemsInTab = catalog.filter((i) => i.category === tab);
   const hairColors = catalog.filter((i) => i.category === 'hair_color');
+  const clothesDyes = catalog.filter((i) => i.category === 'clothes_color');
+  const dyeFieldByTab: Partial<Record<EditorTab, 'topColor' | 'bottomColor' | 'shoesColor'>> = {
+    top: 'topColor',
+    bottom: 'bottomColor',
+    shoes: 'shoesColor',
+  };
+  const dyeField = dyeFieldByTab[tab];
 
   function handleRandomizeUnlocked() {
     const pickUnlocked = (cat: CatalogItem['category'], fallback: string) => {
@@ -57,6 +64,9 @@ export function AvatarEditor({
       top: pickUnlocked('top', draft.top),
       bottom: pickUnlocked('bottom', draft.bottom),
       shoes: pickUnlocked('shoes', draft.shoes),
+      topColor: pickUnlocked('clothes_color', draft.topColor),
+      bottomColor: pickUnlocked('clothes_color', draft.bottomColor),
+      shoesColor: pickUnlocked('clothes_color', draft.shoesColor),
       accessory: pickUnlocked('accessory', draft.accessory),
       mood: pickUnlocked('mood', draft.mood),
     });
@@ -75,6 +85,9 @@ export function AvatarEditor({
         p_top: draft.top,
         p_bottom: draft.bottom,
         p_shoes: draft.shoes,
+        p_top_color: draft.topColor,
+        p_bottom_color: draft.bottomColor,
+        p_shoes_color: draft.shoesColor,
         p_accessory: draft.accessory,
         p_mood: draft.mood,
       });
@@ -177,6 +190,53 @@ export function AvatarEditor({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {dyeField && clothesDyes.length > 0 && (
+          <div className="space-y-1.5 pb-2 border-b border-white/10">
+            <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
+              Tintura da roupa
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {clothesDyes.map((dye) => {
+                const unlocked = isUnlocked(dye);
+                const selected = draft[dyeField] === dye.id;
+                const hex = CLOTHES_DYE_HEX[dye.id] || '#e5e7eb';
+                return (
+                  <button
+                    key={dye.id}
+                    type="button"
+                    title={unlocked ? dye.name : `${dye.name} (${dye.price_coins} moedas)`}
+                    onClick={() => {
+                      if (unlocked) {
+                        setDraft((d) => ({ ...d, [dyeField]: dye.id }));
+                      } else {
+                        onGoToShop();
+                      }
+                    }}
+                    className={`relative w-8 h-8 rounded-full border-2 transition flex items-center justify-center ${
+                      selected
+                        ? 'border-white scale-110 ring-2 ring-violet-400'
+                        : unlocked
+                        ? 'border-white/30 hover:scale-105'
+                        : 'border-white/15 opacity-55 hover:opacity-90'
+                    }`}
+                    style={
+                      dye.id === 'dye_original'
+                        ? { background: 'linear-gradient(135deg,#f8fafc 50%,#2b2135 50%)' }
+                        : { backgroundColor: hex }
+                    }
+                  >
+                    {!unlocked && <Lock className="w-3 h-3 text-white drop-shadow" />}
+                    {selected && unlocked && <Check className="w-3.5 h-3.5 text-white drop-shadow" />}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[10px] text-zinc-500">
+              A tintura comprada vale para superior, inferior e sapatos.
+            </p>
           </div>
         )}
 

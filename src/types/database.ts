@@ -5,6 +5,9 @@ export interface AvatarConfig {
   top?: string;
   bottom?: string;
   shoes?: string;
+  topColor?: string;
+  bottomColor?: string;
+  shoesColor?: string;
   outfit?: string;
   accessory: string;
   mood: string;
@@ -17,6 +20,9 @@ export interface NormalizedAvatarConfig {
   top: string;
   bottom: string;
   shoes: string;
+  topColor: string;
+  bottomColor: string;
+  shoesColor: string;
   accessory: string;
   mood: string;
 }
@@ -38,6 +44,7 @@ export type ItemCategory =
   | 'top'
   | 'bottom'
   | 'shoes'
+  | 'clothes_color'
   | 'outfit'
   | 'accessory'
   | 'mood'

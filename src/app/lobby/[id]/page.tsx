@@ -78,6 +78,8 @@ export default function LobbyPage() {
   const [dmText, setDmText] = useState('');
   const [dmFeedback, setDmFeedback] = useState<string | null>(null);
   const [activePoke, setActivePoke] = useState<ActivePokeScene | null>(null);
+  const [bonkSelectOpen, setBonkSelectOpen] = useState(false);
+  const [bonkTargetIds, setBonkTargetIds] = useState<Set<string>>(new Set());
   const [copiedCode, setCopiedCode] = useState(false);
 
   const channelRef = useRef<RealtimeChannel | null>(null);
@@ -253,6 +255,41 @@ export default function LobbyPage() {
               ? participantsRef.current.find((p) => p.user_id === pk.target_id)?.profile
               : null;
             if (sender) {
+              if (pk.item_id === 'group_bonk' && target) {
+                // Uma linha por alvo escolhido: junta todas na mesma cena,
+                // sem reiniciar a animacao de quem ja tomou o martelao.
+                setActivePoke((curr) => {
+                  if (
+                    curr &&
+                    curr.itemId === 'group_bonk' &&
+                    curr.sender.id === sender.id &&
+                    curr.targetIds &&
+                    !curr.targetIds.includes(target.id)
+                  ) {
+                    return {
+                      ...curr,
+                      targetIds: [...curr.targetIds, target.id],
+                      groupMembers: [...(curr.groupMembers || []), target],
+                    };
+                  }
+                  return {
+                    id: pk.id,
+                    itemId: pk.item_id,
+                    sender,
+                    target: null,
+                    targetIds: [target.id],
+                    groupMembers: [target],
+                  };
+                });
+                setTimeout(() => {
+                  setActivePoke((curr) =>
+                    curr?.itemId === 'group_bonk' && curr.sender.id === sender.id
+                      ? null
+                      : curr
+                  );
+                }, 4500);
+                return;
+              }
               const groupMembers = isGroupEmoteId(pk.item_id)
                 ? participantsRef.current
                     .map((p) => p.profile)
@@ -354,6 +391,20 @@ export default function LobbyPage() {
       target_id: targetId,
       item_id: item.id,
     });
+  }
+
+  // Bonk Coletivo: uma linha em lobby_pokes por alvo escolhido
+  async function handleSendGroupBonk(item: CatalogItem, targetIds: string[]) {
+    if (!me || targetIds.length === 0) return;
+    const supabase = getSupabase();
+    await supabase.from('lobby_pokes').insert(
+      targetIds.map((targetId) => ({
+        lobby_id: lobbyId,
+        sender_id: me.id,
+        target_id: targetId,
+        item_id: item.id,
+      }))
+    );
   }
 
   async function rpcAction(fn: string, args: Record<string, any> = {}) {
@@ -458,8 +509,18 @@ export default function LobbyPage() {
                 const ringColor = PEDESTAL_COLORS[idx % PEDESTAL_COLORS.length];
 
                 // Anima diretamente no palco (emote em grupo anima TODOS da sala juntos!)
+                const isBonkColetivo = activePoke?.itemId === 'group_bonk';
                 const isActiveGroup = Boolean(activePoke && isGroupEmoteId(activePoke.itemId));
-                const pokeRole: 'sender' | 'target' | 'group' | undefined = isActiveGroup
+                const bonkOrder = isBonkColetivo
+                  ? (activePoke?.targetIds || []).indexOf(p.user_id)
+                  : -1;
+                const pokeRole: 'sender' | 'target' | 'group' | undefined = isBonkColetivo
+                  ? activePoke?.sender.id === p.user_id
+                    ? 'sender'
+                    : bonkOrder >= 0
+                    ? 'group'
+                    : undefined
+                  : isActiveGroup
                   ? 'group'
                   : activePoke?.sender.id === p.user_id
                   ? 'sender'
@@ -487,7 +548,7 @@ export default function LobbyPage() {
                       scale={0.84}
                       pokeAnimation={animId}
                       pokeRole={pokeRole || 'sender'}
-                      groupIndex={idx}
+                      groupIndex={isBonkColetivo && bonkOrder >= 0 ? bonkOrder : idx}
                       onClick={() => p.profile && (p.user_id === me.id ? setInspectProfile(p.profile) : setMenuPlayer(p.profile))}
                     />
 
@@ -550,8 +611,14 @@ export default function LobbyPage() {
                         key={em.id}
                         type="button"
                         onClick={() => {
-                          handleSendPoke(em, null);
-                          setEmotesOpen(false);
+                          if (em.id === 'group_bonk') {
+                            setBonkTargetIds(new Set());
+                            setBonkSelectOpen(true);
+                            setEmotesOpen(false);
+                          } else {
+                            handleSendPoke(em, null);
+                            setEmotesOpen(false);
+                          }
                         }}
                         className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold text-left truncate transition ${
                           emoteTab === 'group'
@@ -796,6 +863,110 @@ export default function LobbyPage() {
       </div>
 
       {/* OVERLAY DE POKE 3D */}
+            {bonkSelectOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="arcade-glass rounded-2xl w-full max-w-xs border border-amber-400/50 p-4 space-y-3">
+            <div className="text-center space-y-1">
+              <div className="text-base font-black">🔨 Bonk Coletivo!</div>
+              <p className="text-[11px] text-zinc-400">
+                Escolha quem vai tomar o martelão. Pode marcar vários!
+              </p>
+            </div>
+
+            <div className="space-y-1.5 max-h-56 overflow-y-auto thin-scroll">
+              {participants
+                .filter((p) => p.user_id !== me.id && p.profile)
+                .map((p) => {
+                  const checked = bonkTargetIds.has(p.user_id);
+                  return (
+                    <button
+                      key={p.user_id}
+                      type="button"
+                      onClick={() =>
+                        setBonkTargetIds((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(p.user_id)) next.delete(p.user_id);
+                          else next.add(p.user_id);
+                          return next;
+                        })
+                      }
+                      className={`w-full px-3 py-2.5 rounded-xl border flex items-center gap-2.5 text-left transition ${
+                        checked
+                          ? 'border-amber-400 bg-amber-500/20'
+                          : 'border-white/10 bg-white/5 hover:border-white/25'
+                      }`}
+                    >
+                      <span
+                        className={`w-5 h-5 rounded-md border-2 flex items-center justify-center text-[11px] font-black shrink-0 ${
+                          checked
+                            ? 'bg-amber-400 border-amber-300 text-zinc-950'
+                            : 'border-white/30 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                      <span className="text-xs font-bold truncate">{p.profile!.username}</span>
+                      <span className="ml-auto text-[10px] font-black px-1.5 py-0.5 rounded bg-violet-500/40 text-violet-200 shrink-0">
+                        LV {p.profile!.global_level}
+                      </span>
+                    </button>
+                  );
+                })}
+              {participants.filter((p) => p.user_id !== me.id).length === 0 && (
+                <p className="text-[11px] text-center text-zinc-400 py-2">
+                  Ninguém mais na sala ainda.
+                </p>
+              )}
+            </div>
+
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setBonkTargetIds(
+                    new Set(
+                      participants.filter((p) => p.user_id !== me.id).map((p) => p.user_id)
+                    )
+                  )
+                }
+                className="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold"
+              >
+                Marcar todos
+              </button>
+              <button
+                type="button"
+                onClick={() => setBonkTargetIds(new Set())}
+                className="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold"
+              >
+                Limpar
+              </button>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setBonkSelectOpen(false)}
+                className="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={bonkTargetIds.size === 0}
+                onClick={() => {
+                  const item = unlockedGroupEmotes.find((i) => i.id === 'group_bonk');
+                  if (item) handleSendGroupBonk(item, Array.from(bonkTargetIds));
+                  setBonkSelectOpen(false);
+                }}
+                className="flex-[2] py-2.5 rounded-xl arcade-btn-gold text-xs font-black disabled:opacity-40"
+              >
+                🔨 Bonk neles! ({bonkTargetIds.size})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <PokeOverlay scene={activePoke} />
 
       {/* MENU AO CLICAR DIRETO EM UM JOGADOR NO LOBBY */}

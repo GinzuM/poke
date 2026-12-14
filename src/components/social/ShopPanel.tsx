@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Coins, Check, ShoppingBag, Eye, RotateCcw, X } from 'lucide-react';
 import { CatalogItem, ItemCategory } from '@/types/database';
-import { HAIR_COLOR_HEX } from '@/lib/catalog';
+import { CLOTHES_DYE_HEX, HAIR_COLOR_HEX } from '@/lib/catalog';
 import { getSupabase } from '@/lib/supabase/client';
 
 interface ShopPanelProps {
@@ -23,6 +23,7 @@ const CAT_LABELS: { id: 'all' | ItemCategory; label: string }[] = [
   { id: 'shoes', label: 'Sapatos' },
   { id: 'hair', label: 'Cabelo' },
   { id: 'hair_color', label: 'Cor' },
+  { id: 'clothes_color', label: 'Tintura' },
   { id: 'accessory', label: 'Acess.' },
   { id: 'poke', label: 'Pokes 2P' },
   { id: 'group_emote', label: 'Grupo 2+' },
@@ -36,6 +37,7 @@ const CAT_BADGE_NAME: Record<string, string> = {
   shoes: 'Sapato',
   hair: 'Cabelo',
   hair_color: 'Cor',
+  clothes_color: 'Tintura',
   accessory: 'Acess.',
   poke: 'Poke 2P',
   group_emote: 'Grupo 2+',
@@ -127,7 +129,12 @@ export function ShopPanel({
           {visibleItems.map((item) => {
             const owned = ownedIds.has(item.id);
             const isPreviewing = previewItem?.id === item.id;
-            const colorDot = item.category === 'hair_color' ? HAIR_COLOR_HEX[item.id] : null;
+            const colorDot =
+              item.category === 'hair_color'
+                ? HAIR_COLOR_HEX[item.id]
+                : item.category === 'clothes_color'
+                ? CLOTHES_DYE_HEX[item.id]
+                : null;
             return (
               <button
                 key={item.id}

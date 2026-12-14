@@ -192,6 +192,11 @@ export default function HomePage() {
       if (shopPreviewItem.category === 'shoes') base.shoes = shopPreviewItem.id;
       if (shopPreviewItem.category === 'accessory') base.accessory = shopPreviewItem.id;
       if (shopPreviewItem.category === 'mood') base.mood = shopPreviewItem.id;
+      if (shopPreviewItem.category === 'clothes_color') {
+        base.topColor = shopPreviewItem.id;
+        base.bottomColor = shopPreviewItem.id;
+        base.shoesColor = shopPreviewItem.id;
+      }
     }
     return base;
   }, [profile, activeDrawer, editorDraft, shopPreviewItem]);

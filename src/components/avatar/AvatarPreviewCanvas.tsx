@@ -69,7 +69,11 @@ function StageGroup({
                 position={[spread, 0.02, Math.abs(spread) * 0.14]}
                 scale={0.88}
                 pokeAnimation={pokeAnimation}
-                pokeRole="group"
+                pokeRole={
+                  pokeAnimation === 'group_bonk' && idx === Math.floor(n / 2)
+                    ? 'sender'
+                    : 'group'
+                }
                 groupIndex={idx}
               />
             );
