@@ -1,5 +1,7 @@
 # BuddyPoke Party MVP
 
+**Jogue agora:** https://partypoke.vercel.app
+
 MVP web multiplayer (PC e Celular) inspirado no BuddyPoke com avatares 3D (cel-shading + contorno), lobbies de 4 a 6 jogadores, loja com moedas virtuais, badges individuais por jogo e sincronizacao hibrida (WebRTC P2P + fallback Supabase Realtime).
 
 ## Estrutura de Pastas
