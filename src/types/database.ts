@@ -1,7 +1,22 @@
 export interface AvatarConfig {
   skin: string;
   hair: string;
-  outfit: string;
+  hairColor?: string;
+  top?: string;
+  bottom?: string;
+  shoes?: string;
+  outfit?: string;
+  accessory: string;
+  mood: string;
+}
+
+export interface NormalizedAvatarConfig {
+  skin: string;
+  hair: string;
+  hairColor: string;
+  top: string;
+  bottom: string;
+  shoes: string;
   accessory: string;
   mood: string;
 }
@@ -17,7 +32,18 @@ export interface Profile {
   created_at?: string;
 }
 
-export type ItemCategory = 'hair' | 'outfit' | 'accessory' | 'mood' | 'poke' | 'emote';
+export type ItemCategory =
+  | 'hair'
+  | 'hair_color'
+  | 'top'
+  | 'bottom'
+  | 'shoes'
+  | 'outfit'
+  | 'accessory'
+  | 'mood'
+  | 'poke'
+  | 'emote'
+  | 'group_emote';
 
 export interface CatalogItem {
   id: string;

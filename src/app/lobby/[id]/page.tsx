@@ -30,7 +30,7 @@ import {
   Profile,
 } from '@/types/database';
 import { getSupabase } from '@/lib/supabase/client';
-import { PEDESTAL_COLORS } from '@/lib/catalog';
+import { isGroupEmoteId, PEDESTAL_COLORS } from '@/lib/catalog';
 import { ChibiAvatar3D } from '@/components/avatar/ChibiAvatar3D';
 import { PlayerCardModal } from '@/components/profile/PlayerCardModal';
 import { LobbyPlayerMenu } from '@/components/lobby/LobbyPlayerMenu';
@@ -66,6 +66,8 @@ export default function LobbyPage() {
   const [unlockedReactions, setUnlockedReactions] = useState<CatalogItem[]>([]);
 
   const [chatOpen, setChatOpen] = useState(false);
+  const [emotesOpen, setEmotesOpen] = useState(false);
+  const [emoteTab, setEmoteTab] = useState<'group' | 'solo'>('group');
   const [unreadLobbyMsgs, setUnreadLobbyMsgs] = useState(0);
   const [chatText, setChatText] = useState('');
   const [lateJoinBanner, setLateJoinBanner] = useState<string | null>(null);
@@ -169,7 +171,7 @@ export default function LobbyPage() {
 
       const [mgRes, catRes, invRes] = await Promise.all([
         supabase.from('minigames').select('*').eq('is_active', true),
-        supabase.from('catalog_items').select('*').in('category', ['poke', 'emote']),
+        supabase.from('catalog_items').select('*').in('category', ['poke', 'emote', 'group_emote']),
         supabase.from('user_inventory').select('item_id').eq('user_id', uid),
       ]);
 
@@ -251,10 +253,15 @@ export default function LobbyPage() {
               ? participantsRef.current.find((p) => p.user_id === pk.target_id)?.profile
               : null;
             if (sender) {
-              setActivePoke({ id: pk.id, itemId: pk.item_id, sender, target });
+              const groupMembers = isGroupEmoteId(pk.item_id)
+                ? participantsRef.current
+                    .map((p) => p.profile)
+                    .filter((pr): pr is Profile => Boolean(pr))
+                : undefined;
+              setActivePoke({ id: pk.id, itemId: pk.item_id, sender, target, groupMembers });
               setTimeout(() => {
                 setActivePoke((curr) => (curr?.id === pk.id ? null : curr));
-              }, 4000);
+              }, 4500);
             }
           }
         )
@@ -292,6 +299,10 @@ export default function LobbyPage() {
   );
   const unlockedEmotes = useMemo(
     () => unlockedReactions.filter((i) => i.category === 'emote'),
+    [unlockedReactions]
+  );
+  const unlockedGroupEmotes = useMemo(
+    () => unlockedReactions.filter((i) => i.category === 'group_emote'),
     [unlockedReactions]
   );
 
@@ -432,9 +443,10 @@ export default function LobbyPage() {
           <div className="relative w-full h-full rounded-2xl overflow-hidden border border-violet-500/20 bg-[radial-gradient(circle_at_50%_35%,#1d1742_0%,#090914_75%)]">
             <Canvas dpr={[1, 1.5]} camera={{ position: [0, 1.5, 5.6], fov: 44 }}>
               <ResponsiveLobbyCamera count={participants.length} />
-              <ambientLight intensity={0.62} />
-              <hemisphereLight args={['#c4b5fd', '#16162b', 0.45]} />
-              <directionalLight position={[4, 6, 4]} intensity={0.95} />
+              <hemisphereLight args={['#fff2e0', '#352459', 0.95]} />
+              <directionalLight position={[4, 7, 5]} intensity={1.3} />
+              <pointLight position={[-5, 3, -3]} intensity={1.0} color="#ff6b9d" />
+              <pointLight position={[5, 2.5, -3]} intensity={0.85} color="#5ec8ff" />
               <gridHelper args={[26, 26, '#2d235a', '#15142b']} position={[0, -0.45, 0]} />
 
               {participants.map((p, idx) => {
@@ -445,14 +457,16 @@ export default function LobbyPage() {
                 const rotY = -norm * 0.4;
                 const ringColor = PEDESTAL_COLORS[idx % PEDESTAL_COLORS.length];
 
-                // Anima diretamente no palco se este jogador for parte do poke ativo
-                const pokeRole =
-                  activePoke?.sender.id === p.user_id
-                    ? 'sender'
-                    : activePoke?.target?.id === p.user_id
-                    ? 'target'
-                    : undefined;
-                const animId = pokeRole ? activePoke?.itemId : null;
+                // Anima diretamente no palco (emote em grupo anima TODOS da sala juntos!)
+                const isActiveGroup = Boolean(activePoke && isGroupEmoteId(activePoke.itemId));
+                const pokeRole: 'sender' | 'target' | 'group' | undefined = isActiveGroup
+                  ? 'group'
+                  : activePoke?.sender.id === p.user_id
+                  ? 'sender'
+                  : activePoke?.target?.id === p.user_id
+                  ? 'target'
+                  : undefined;
+                const animId = pokeRole ? activePoke?.itemId ?? null : null;
 
                 return (
                   <group key={p.user_id} position={[x, -0.4, z]} rotation={[0, rotY, 0]}>
@@ -473,15 +487,16 @@ export default function LobbyPage() {
                       scale={0.84}
                       pokeAnimation={animId}
                       pokeRole={pokeRole || 'sender'}
-                      onClick={() => p.profile && setMenuPlayer(p.profile)}
+                      groupIndex={idx}
+                      onClick={() => p.profile && (p.user_id === me.id ? setInspectProfile(p.profile) : setMenuPlayer(p.profile))}
                     />
 
-                    {/* Nametag flutuante clicavel */}
-                    {p.profile && (
-                      <Html position={[0, 1.56, 0]} center distanceFactor={6.5}>
+                    {/* Nametag flutuante clicavel (oculta quando modal/menu esta aberto) */}
+                    {p.profile && !menuPlayer && !inspectProfile && !dmTarget && (
+                      <Html position={[0, 1.56, 0]} center distanceFactor={6.5} zIndexRange={[10, 0]}>
                         <button
                           type="button"
-                          onClick={() => p.profile && setMenuPlayer(p.profile)}
+                          onClick={() => p.profile && (p.user_id === me.id ? setInspectProfile(p.profile) : setMenuPlayer(p.profile))}
                           className="px-2.5 py-1 rounded-full bg-[#121224]/90 hover:bg-violet-600 border border-white/20 text-[11px] font-black text-white whitespace-nowrap flex items-center gap-1.5 shadow-lg transition"
                         >
                           {p.user_id === lobby.host_id && (
@@ -504,18 +519,65 @@ export default function LobbyPage() {
               Toque em um jogador para ver Cartão ou mandar Poke
             </div>
 
-            {/* Emotes solo no canto inferior direito */}
-            <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5">
-              {unlockedEmotes.map((em) => (
-                <button
-                  key={em.id}
-                  onClick={() => handleSendPoke(em, null)}
-                  className="arcade-glass px-3 py-2 rounded-xl hover:border-violet-400 text-[11px] font-black flex items-center gap-1 transition"
-                >
-                  <Smile className="w-3.5 h-3.5 text-amber-300" />
-                  {em.name}
-                </button>
-              ))}
+            {/* Bandeja de Emotes (Grupo 2+ e Solo) no canto inferior direito */}
+            <div className="absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2">
+              {emotesOpen && (
+                <div className="arcade-glass rounded-2xl p-2.5 w-64 sm:w-72 border border-violet-400/40 space-y-2">
+                  <div className="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-black/45 text-[11px] font-black">
+                    <button
+                      type="button"
+                      onClick={() => setEmoteTab('group')}
+                      className={`py-1.5 rounded-lg transition ${
+                        emoteTab === 'group' ? 'bg-amber-400 text-zinc-950' : 'text-zinc-400'
+                      }`}
+                    >
+                      Grupo 2+ ({unlockedGroupEmotes.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEmoteTab('solo')}
+                      className={`py-1.5 rounded-lg transition ${
+                        emoteTab === 'solo' ? 'bg-violet-600 text-white' : 'text-zinc-400'
+                      }`}
+                    >
+                      Solo ({unlockedEmotes.length})
+                    </button>
+                  </div>
+
+                  <div className="max-h-44 overflow-y-auto thin-scroll grid grid-cols-2 gap-1.5 pr-0.5">
+                    {(emoteTab === 'group' ? unlockedGroupEmotes : unlockedEmotes).map((em) => (
+                      <button
+                        key={em.id}
+                        type="button"
+                        onClick={() => {
+                          handleSendPoke(em, null);
+                          setEmotesOpen(false);
+                        }}
+                        className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold text-left truncate transition ${
+                          emoteTab === 'group'
+                            ? 'bg-amber-500/15 hover:bg-amber-500 hover:text-zinc-950 border-amber-400/35'
+                            : 'bg-white/10 hover:bg-violet-600 border-white/10'
+                        }`}
+                      >
+                        {em.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setEmotesOpen((o) => !o)}
+                className={`arcade-glass px-3.5 py-2.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition ${
+                  emotesOpen
+                    ? 'border-amber-400 bg-violet-600/40 text-white'
+                    : 'hover:border-violet-400'
+                }`}
+              >
+                <Smile className="w-4 h-4 text-amber-300" />
+                Emotes ({unlockedGroupEmotes.length + unlockedEmotes.length})
+              </button>
             </div>
           </div>
         )}
@@ -749,12 +811,13 @@ export default function LobbyPage() {
         />
       )}
 
-      {/* MODAL CARTAO DE PERFIL */}
+      {/* MODAL CARTAO DE PERFIL (somente leitura dentro do lobby) */}
       {inspectProfile && (
         <PlayerCardModal
           profile={inspectProfile}
           currentUserId={me.id}
           minigames={minigames}
+          allowEditUsername={false}
           onClose={() => setInspectProfile(null)}
           onOpenDM={(target) => setDmTarget(target)}
         />

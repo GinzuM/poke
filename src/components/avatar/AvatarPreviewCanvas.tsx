@@ -10,18 +10,21 @@ import { ChibiAvatar3D } from './ChibiAvatar3D';
 function StageGroup({
   config,
   buddyConfig,
+  groupConfigs,
   pokeAnimation,
   shiftLeft,
   showGrid,
 }: {
   config?: AvatarConfig | null;
   buddyConfig?: AvatarConfig | null;
+  groupConfigs?: AvatarConfig[] | null;
   pokeAnimation?: string | null;
   shiftLeft: boolean;
   showGrid: boolean;
 }) {
   const groupRef = useRef<THREE.Group>(null);
-  const isPair = Boolean(buddyConfig);
+  const isGroup = Boolean(groupConfigs && groupConfigs.length >= 2);
+  const isPair = !isGroup && Boolean(buddyConfig);
 
   useFrame((_, delta) => {
     if (!groupRef.current) return;
@@ -33,44 +36,63 @@ function StageGroup({
     );
   });
 
+  const pedR = isGroup ? 1.72 : isPair ? 1.38 : 0.92;
+
   return (
     <>
       {showGrid && (
         <gridHelper
           args={[28, 28, '#2d235a', '#16142c']}
-          position={[0, -0.68, 0]}
+          position={[0, -0.74, 0]}
         />
       )}
 
-      <group ref={groupRef} position={[0, -0.64, 0]}>
+      <group ref={groupRef} position={[0, -0.7, 0]}>
         {/* Pedestal neon arcade */}
         <mesh position={[0, -0.02, 0]}>
-          <cylinderGeometry args={[isPair ? 1.35 : 0.92, isPair ? 1.45 : 1.0, 0.08, 36]} />
-          <meshStandardMaterial color="#16162b" roughness={0.6} />
+          <cylinderGeometry args={[pedR, pedR + 0.1, 0.08, 40]} />
+          <meshStandardMaterial color="#1c1636" roughness={0.55} />
         </mesh>
         <mesh position={[0, 0.025, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[isPair ? 1.34 : 0.91, 0.028, 10, 40]} />
-          <meshBasicMaterial color="#8b5cf6" />
+          <torusGeometry args={[pedR - 0.01, 0.028, 10, 44]} />
+          <meshBasicMaterial color={isGroup ? '#f59e0b' : '#8b5cf6'} />
         </mesh>
 
-        {/* Avatar principal */}
-        <ChibiAvatar3D
-          config={config}
-          position={[isPair ? -0.52 : 0, 0.03, 0]}
-          rotation={[0, isPair ? 0.35 : 0, 0]}
-          pokeAnimation={pokeAnimation}
-          pokeRole="sender"
-        />
-
-        {/* Parceiro de teste para Pokes em dupla na Loja */}
-        {buddyConfig && (
-          <ChibiAvatar3D
-            config={buddyConfig}
-            position={[0.52, 0.03, 0]}
-            rotation={[0, -0.35, 0]}
-            pokeAnimation={pokeAnimation}
-            pokeRole="target"
-          />
+        {isGroup && groupConfigs ? (
+          groupConfigs.map((cfg, idx) => {
+            const n = groupConfigs.length;
+            const spread = (idx - (n - 1) / 2) * 0.95;
+            return (
+              <ChibiAvatar3D
+                key={idx}
+                config={cfg}
+                position={[spread, 0.02, Math.abs(spread) * 0.14]}
+                scale={0.88}
+                pokeAnimation={pokeAnimation}
+                pokeRole="group"
+                groupIndex={idx}
+              />
+            );
+          })
+        ) : (
+          <>
+            <ChibiAvatar3D
+              config={config}
+              position={[isPair ? -0.54 : 0, 0.02, 0]}
+              rotation={[0, isPair ? 0.35 : 0, 0]}
+              pokeAnimation={pokeAnimation}
+              pokeRole="sender"
+            />
+            {buddyConfig && (
+              <ChibiAvatar3D
+                config={buddyConfig}
+                position={[0.54, 0.02, 0]}
+                rotation={[0, -0.35, 0]}
+                pokeAnimation={pokeAnimation}
+                pokeRole="target"
+              />
+            )}
+          </>
         )}
       </group>
     </>
@@ -80,6 +102,7 @@ function StageGroup({
 export function AvatarPreviewCanvas({
   config,
   buddyConfig = null,
+  groupConfigs = null,
   heightClass = 'h-64',
   interactive = true,
   pokeAnimation = null,
@@ -88,36 +111,45 @@ export function AvatarPreviewCanvas({
 }: {
   config?: AvatarConfig | null;
   buddyConfig?: AvatarConfig | null;
+  groupConfigs?: AvatarConfig[] | null;
   heightClass?: string;
   interactive?: boolean;
   pokeAnimation?: string | null;
   shiftLeft?: boolean;
   fullStage?: boolean;
 }) {
-  const isPair = Boolean(buddyConfig);
-  const camZ = fullStage ? (isPair ? 4.2 : 3.55) : isPair ? 3.4 : 2.9;
+  const isGroup = Boolean(groupConfigs && groupConfigs.length >= 2);
+  const isPair = !isGroup && Boolean(buddyConfig);
+  const camZ = fullStage
+    ? isGroup
+      ? 4.9
+      : isPair
+      ? 4.4
+      : 3.65
+    : isGroup
+    ? 4.2
+    : isPair
+    ? 3.55
+    : 3.0;
 
   return (
     <div
       className={
         fullStage
-          ? 'w-full h-full bg-[radial-gradient(circle_at_50%_35%,#1d1742_0%,#090914_72%)]'
-          : `w-full ${heightClass} rounded-2xl overflow-hidden bg-[radial-gradient(circle_at_50%_30%,#1e1745_0%,#0b0b16_75%)] border border-violet-500/25`
+          ? 'w-full h-full bg-[radial-gradient(circle_at_50%_35%,#29194d_0%,#0b0916_74%)]'
+          : `w-full ${heightClass} rounded-2xl overflow-hidden bg-[radial-gradient(circle_at_50%_30%,#28194b_0%,#0c0a18_76%)] border border-violet-500/25`
       }
     >
-      <Canvas
-        dpr={[1, 1.5]}
-        camera={{ position: [0, 0.65, camZ], fov: 40 }}
-      >
-        {/* Iluminacao calibrada para preservar tons de pele e cel-shading */}
-        <ambientLight intensity={0.62} />
-        <hemisphereLight args={['#c4b5fd', '#18182b', 0.45]} />
-        <directionalLight position={[3, 5, 4]} intensity={0.95} />
-        <pointLight position={[-3, 2, 2]} intensity={0.45} color="#8b5cf6" />
+      <Canvas dpr={[1, 1.5]} camera={{ position: [0, 0.55, camZ], fov: 40 }}>
+        <hemisphereLight args={['#fff2e0', '#352459', 0.95]} />
+        <directionalLight position={[3.5, 6.5, 5]} intensity={1.35} />
+        <pointLight position={[-4, 2.5, -2.5]} intensity={1.1} color="#ff6b9d" />
+        <pointLight position={[4, 2.2, -3]} intensity={0.95} color="#5ec8ff" />
 
         <StageGroup
           config={config}
           buddyConfig={buddyConfig}
+          groupConfigs={groupConfigs}
           pokeAnimation={pokeAnimation}
           shiftLeft={shiftLeft}
           showGrid={fullStage}
@@ -127,9 +159,9 @@ export function AvatarPreviewCanvas({
           <OrbitControls
             enablePan={false}
             enableZoom={false}
-            target={[shiftLeft ? -0.95 : 0, 0.15, 0]}
-            minPolarAngle={Math.PI / 2.6}
-            maxPolarAngle={Math.PI / 1.95}
+            target={[shiftLeft ? -0.95 : 0, 0.08, 0]}
+            minPolarAngle={Math.PI / 2.7}
+            maxPolarAngle={Math.PI / 1.92}
           />
         )}
       </Canvas>

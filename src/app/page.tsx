@@ -66,8 +66,12 @@ export default function LoginPage() {
         <AvatarPreviewCanvas
           config={{
             ...DEFAULT_AVATAR,
-            hair: 'hair_spiky',
-            outfit: 'outfit_hoodie',
+            skin: '#ffc9a3',
+            hair: 'hair_bob',
+            hairColor: 'color_purple',
+            top: 'top_bomber',
+            bottom: 'bottom_shorts',
+            shoes: 'shoe_high_tops',
             accessory: 'acc_headphones',
           }}
           fullStage
@@ -80,7 +84,7 @@ export default function LoginPage() {
         <div className="w-full max-w-sm arcade-glass rounded-3xl p-5 space-y-4">
           <div className="text-center space-y-1">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-600/25 border border-violet-400/40 text-[11px] font-black text-violet-200 uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" /> BuddyPoke Party
+              <Sparkles className="w-3.5 h-3.5" /> PartyPoke
             </div>
             <h1 className="text-xl font-black tracking-tight">Entre no Palco 3D</h1>
           </div>

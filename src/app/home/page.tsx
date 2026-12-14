@@ -16,13 +16,14 @@ import {
 import {
   AvatarConfig,
   CatalogItem,
+  NormalizedAvatarConfig,
   DirectMessage,
   Friendship,
   Minigame,
   Profile,
 } from '@/types/database';
 import { getSupabase } from '@/lib/supabase/client';
-import { PREVIEW_BUDDY_AVATAR } from '@/lib/catalog';
+import { normalizeAvatarConfig, PREVIEW_BUDDY_2_AVATAR, PREVIEW_BUDDY_AVATAR } from '@/lib/catalog';
 import { xpForNextLevel } from '@/lib/levels';
 import { AvatarPreviewCanvas } from '@/components/avatar/AvatarPreviewCanvas';
 import { AvatarEditor } from '@/components/avatar/AvatarEditor';
@@ -49,7 +50,7 @@ export default function HomePage() {
   const [inspectProfile, setInspectProfile] = useState<Profile | null>(null);
 
   // Provador ao vivo (Editor de Avatar + Loja)
-  const [editorDraft, setEditorDraft] = useState<AvatarConfig | null>(null);
+  const [editorDraft, setEditorDraft] = useState<NormalizedAvatarConfig | null>(null);
   const [shopPreviewItem, setShopPreviewItem] = useState<CatalogItem | null>(null);
 
   // Multi-chat 1v1 + contador de nao lidas por amigo
@@ -179,30 +180,39 @@ export default function HomePage() {
   );
 
   // Calcula configuracao exibida no palco 3D (normal / editor / provador da loja)
-  const stageAvatarConfig = useMemo<AvatarConfig | null>(() => {
+  const stageAvatarConfig = useMemo<NormalizedAvatarConfig | null>(() => {
     if (!profile) return null;
     if (activeDrawer === 'avatar' && editorDraft) return editorDraft;
+    const base = normalizeAvatarConfig(profile.avatar_config);
     if (activeDrawer === 'shop' && shopPreviewItem) {
-      const base = { ...profile.avatar_config };
       if (shopPreviewItem.category === 'hair') base.hair = shopPreviewItem.id;
-      if (shopPreviewItem.category === 'outfit') base.outfit = shopPreviewItem.id;
+      if (shopPreviewItem.category === 'hair_color') base.hairColor = shopPreviewItem.id;
+      if (shopPreviewItem.category === 'top') base.top = shopPreviewItem.id;
+      if (shopPreviewItem.category === 'bottom') base.bottom = shopPreviewItem.id;
+      if (shopPreviewItem.category === 'shoes') base.shoes = shopPreviewItem.id;
       if (shopPreviewItem.category === 'accessory') base.accessory = shopPreviewItem.id;
       if (shopPreviewItem.category === 'mood') base.mood = shopPreviewItem.id;
-      return base;
     }
-    return profile.avatar_config;
+    return base;
   }, [profile, activeDrawer, editorDraft, shopPreviewItem]);
 
   const stagePokeAnim =
     activeDrawer === 'shop' &&
     shopPreviewItem &&
-    (shopPreviewItem.category === 'poke' || shopPreviewItem.category === 'emote')
+    (shopPreviewItem.category === 'poke' ||
+      shopPreviewItem.category === 'emote' ||
+      shopPreviewItem.category === 'group_emote')
       ? shopPreviewItem.id
       : null;
 
   const stageBuddyConfig =
     activeDrawer === 'shop' && shopPreviewItem?.category === 'poke'
       ? PREVIEW_BUDDY_AVATAR
+      : null;
+
+  const stageGroupConfigs =
+    activeDrawer === 'shop' && shopPreviewItem?.category === 'group_emote' && stageAvatarConfig
+      ? [PREVIEW_BUDDY_AVATAR, stageAvatarConfig, PREVIEW_BUDDY_2_AVATAR]
       : null;
 
   function toggleDrawer(id: DrawerId) {
@@ -242,6 +252,7 @@ export default function HomePage() {
         <AvatarPreviewCanvas
           config={stageAvatarConfig}
           buddyConfig={stageBuddyConfig}
+          groupConfigs={stageGroupConfigs}
           pokeAnimation={stagePokeAnim}
           shiftLeft={activeDrawer !== null}
           fullStage
@@ -451,12 +462,13 @@ export default function HomePage() {
         />
       )}
 
-      {/* MODAL CARTAO DE PERFIL */}
+      {/* MODAL CARTAO DE PERFIL (edicao de apelido liberada apenas no proprio perfil pela Home) */}
       {inspectProfile && (
         <PlayerCardModal
           profile={inspectProfile}
           currentUserId={profile.id}
           minigames={minigames}
+          allowEditUsername={inspectProfile.id === profile.id}
           onClose={() => setInspectProfile(null)}
           onUsernameUpdated={(newUsername) => {
             setProfile((p) => (p ? { ...p, username: newUsername, username_customized: true } : p));

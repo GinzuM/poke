@@ -61,20 +61,20 @@ export function VotePhase({
   const getPlayerLevel = (userId: string, mgId: string) =>
     allStats.find((s) => s.user_id === userId && s.minigame_id === mgId)?.level ?? 1;
 
-  const myVote = votes.find(
-    (v) => v.user_id === currentUserId && v.round_number === lobby.current_round
-  )?.minigame_id;
+  const roundVotes = votes.filter((v) => v.round_number === lobby.current_round);
+  const totalVotes = roundVotes.length;
 
+  const myVote = roundVotes.find((v) => v.user_id === currentUserId)?.minigame_id;
   const canVote = participants.find((p) => p.user_id === currentUserId)?.role === 'active';
 
-  // FASE VOTACAO (2x2 COMPACTO)
+  // FASE VOTACAO (2x2 EQUILIBRADO + ESPACO LIVRE PRO BOTAO DE CHAT)
   if (lobby.status === 'voting') {
     const options = lobby.current_vote_options
       .map((id) => minigames.find((m) => m.id === id))
       .filter(Boolean) as Minigame[];
 
     return (
-      <div className="h-full flex flex-col gap-3 overflow-y-auto thin-scroll p-1">
+      <div className="h-full flex flex-col gap-3 overflow-y-auto thin-scroll p-1 pb-16">
         <div className="arcade-glass rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div>
             <span className="text-[10px] font-black uppercase tracking-wider text-violet-300">
@@ -92,19 +92,18 @@ export function VotePhase({
             {isHost && (
               <button
                 onClick={onLockVote}
-                className="px-3 py-1.5 rounded-xl arcade-btn-violet text-xs font-black"
+                className="px-3.5 py-1.5 rounded-xl arcade-btn-emerald text-xs font-black flex items-center gap-1.5"
               >
-                Travou
+                <Play className="w-3.5 h-3.5 fill-current" /> Iniciar
               </button>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-5xl w-full mx-auto my-auto">
           {options.map((mg) => {
-            const voteCount = votes.filter(
-              (v) => v.round_number === lobby.current_round && v.minigame_id === mg.id
-            ).length;
+            const voteCount = roundVotes.filter((v) => v.minigame_id === mg.id).length;
+            const votePct = totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0;
             const selected = myVote === mg.id;
 
             const ranked = [...activePlayers].sort(
@@ -117,25 +116,45 @@ export function VotePhase({
                 key={mg.id}
                 disabled={!canVote}
                 onClick={() => onCastVote(mg.id)}
-                className={`text-left p-3.5 rounded-2xl border transition flex flex-col justify-between gap-2.5 ${
+                className={`text-left p-4 rounded-2xl border transition flex flex-col justify-between gap-3 min-h-[152px] ${
                   selected
-                    ? 'arcade-glass border-violet-400 ring-2 ring-violet-500/40'
-                    : 'arcade-glass border-white/10 hover:border-white/25'
+                    ? 'arcade-glass border-violet-400 ring-2 ring-violet-500/40 bg-violet-950/30'
+                    : 'arcade-glass border-white/10 hover:border-violet-400/45'
                 }`}
               >
-                <div>
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-sm sm:text-base">{mg.name}</span>
-                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-black/50 border border-white/15 font-black flex items-center gap-1">
-                      {selected && <CheckCircle2 className="w-3.5 h-3.5 text-violet-400" />}
-                      {voteCount}
+                    <span className="font-black text-base">{mg.name}</span>
+                    <span
+                      className={`text-xs px-2.5 py-0.5 rounded-full border font-black flex items-center gap-1 shrink-0 ${
+                        selected
+                          ? 'bg-violet-600/40 border-violet-400 text-white'
+                          : 'bg-black/50 border-white/15 text-zinc-200'
+                      }`}
+                    >
+                      {selected && <CheckCircle2 className="w-3.5 h-3.5 text-violet-300" />}
+                      {voteCount} {voteCount === 1 ? 'voto' : 'votos'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-400 mt-1 line-clamp-2">{mg.description}</p>
+                  <p className="text-xs text-zinc-400 leading-snug line-clamp-2">
+                    {mg.description}
+                  </p>
+
+                  {/* Barra de proporcao de votos */}
+                  <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden mt-2">
+                    <div
+                      className={`h-full transition-all duration-300 ${
+                        selected
+                          ? 'bg-gradient-to-r from-violet-400 to-fuchsia-400'
+                          : 'bg-violet-500/70'
+                      }`}
+                      style={{ width: `${votePct}%` }}
+                    />
+                  </div>
                 </div>
 
                 {/* Badges de todos na sala (com coroa no Chefe do jogo) */}
-                <div className="flex flex-wrap gap-1.5 pt-2 border-t border-white/10">
+                <div className="flex flex-wrap gap-1.5 pt-2.5 border-t border-white/10">
                   {ranked.map((p, i) => {
                     const lv = getPlayerLevel(p.user_id, mg.id);
                     const tier = getBadgeTier(lv);
@@ -150,7 +169,7 @@ export function VotePhase({
                         }`}
                       >
                         {isBoss && <Crown className="w-3 h-3 text-amber-400" />}
-                        {p.profile?.username}: {lv}
+                        {p.profile?.username}: Lv.{lv}
                       </span>
                     );
                   })}
@@ -172,7 +191,7 @@ export function VotePhase({
   );
 
   return (
-    <div className="arcade-glass rounded-2xl p-4 h-full flex flex-col justify-between gap-3 overflow-y-auto thin-scroll">
+    <div className="arcade-glass rounded-2xl p-4 pb-16 h-full flex flex-col justify-between gap-3 overflow-y-auto thin-scroll">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="text-[10px] uppercase text-amber-400 font-black flex items-center gap-1">
@@ -190,7 +209,7 @@ export function VotePhase({
               onClick={onBeginGame}
               className="px-3.5 py-1.5 rounded-xl arcade-btn-emerald text-xs font-black flex items-center gap-1"
             >
-              <Play className="w-3.5 h-3.5" /> Jogar Já
+              <Play className="w-3.5 h-3.5 fill-current" /> Iniciar
             </button>
           )}
         </div>
