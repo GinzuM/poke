@@ -3,7 +3,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Lock, Check, Save, Sparkles, X, Shuffle, Search, Coins, ShoppingBag, Eye } from 'lucide-react';
 import { AvatarConfig, CatalogItem, ItemCategory, NormalizedAvatarConfig } from '@/types/database';
-import { CLOTHES_DYE_HEX, HAIR_COLOR_HEX, normalizeAvatarConfig, SKIN_PALETTE } from '@/lib/catalog';
+import {
+  CLOTHES_DYE_HEX,
+  HAIR_COLOR_HEX,
+  PIECE_COLOR_ORDER,
+  isPieceColorUnlocked,
+  normalizeAvatarConfig,
+  SKIN_PALETTE,
+  variationItem,
+} from '@/lib/catalog';
 import { itemIcon } from '@/lib/itemIcons';
 import { PieceColorPalette } from '@/components/avatar/PieceColorPalette';
 import { getSupabase } from '@/lib/supabase/client';
@@ -69,14 +77,31 @@ export function AvatarEditor({
   const byId = useMemo(() => new Map(catalog.map((i) => [i.id, i])), [catalog]);
 
   // Itens bloqueados que estao so no provador (preview): nao podem salvar.
+  // Cor de peca e por variacao: vale a variacao daquela peca (ou a cor
+  // dye_* antiga, passe legado). Descalco nao tem variacao, nao bloqueia.
   const lockedInDraft = useMemo(() => {
-    const slots: (keyof NormalizedAvatarConfig)[] = [
-      'hair', 'hairColor', 'top', 'bottom', 'shoes',
-      'topColor', 'bottomColor', 'shoesColor', 'accessory', 'mood',
+    const locked: CatalogItem[] = [];
+    const plainSlots: (keyof NormalizedAvatarConfig)[] = [
+      'hair', 'hairColor', 'top', 'bottom', 'shoes', 'accessory', 'mood',
     ];
-    return slots
-      .map((s) => byId.get(draft[s] as string))
-      .filter((i): i is CatalogItem => !!i && !isUnlocked(i));
+    for (const slot of plainSlots) {
+      const item = byId.get(draft[slot] as string);
+      if (item && !isUnlocked(item)) locked.push(item);
+    }
+    const colorSlots = [
+      { pieceId: draft.top, colorId: draft.topColor },
+      { pieceId: draft.bottom, colorId: draft.bottomColor },
+      { pieceId: draft.shoes, colorId: draft.shoesColor },
+    ];
+    for (const { pieceId, colorId } of colorSlots) {
+      if (pieceId === 'shoe_barefoot') continue;
+      const piece = byId.get(pieceId);
+      const color = byId.get(colorId);
+      if (piece && color && !isPieceColorUnlocked(pieceId, color, ownedIds)) {
+        locked.push(variationItem(piece, color, byId));
+      }
+    }
+    return locked;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, byId, ownedIds]);
 
@@ -108,10 +133,11 @@ export function AvatarEditor({
     catalog.filter((i) => i.category === 'hair_color'),
     draft.hairColor
   );
-  const clothesDyes = sortItems(
-    catalog.filter((i) => i.category === 'clothes_color'),
-    undefined
-  );
+  const clothesDyes = catalog
+    .filter((i) => i.category === 'clothes_color')
+    .sort(
+      (a, b) => PIECE_COLOR_ORDER.indexOf(a.id) - PIECE_COLOR_ORDER.indexOf(b.id)
+    );
   const dyeFieldByTab: Partial<Record<EditorTab, 'topColor' | 'bottomColor' | 'shoesColor'>> = {
     top: 'topColor',
     bottom: 'bottomColor',
@@ -126,16 +152,26 @@ export function AvatarEditor({
       return list[Math.floor(Math.random() * list.length)].id;
     };
     const randomSkin = SKIN_PALETTE[Math.floor(Math.random() * SKIN_PALETTE.length)].hex;
+    // Variacao sorteada so entre as possuídas daquela peca (ou original).
+    const pickPieceColor = (pieceId: string) => {
+      if (pieceId === 'shoe_barefoot') return 'dye_original';
+      const list = clothesDyes.filter((c) => isPieceColorUnlocked(pieceId, c, ownedIds));
+      if (list.length === 0) return 'dye_original';
+      return list[Math.floor(Math.random() * list.length)].id;
+    };
+    const top = pickUnlocked('top', draft.top);
+    const bottom = pickUnlocked('bottom', draft.bottom);
+    const shoes = pickUnlocked('shoes', draft.shoes);
     setDraft({
       skin: randomSkin,
       hair: pickUnlocked('hair', draft.hair),
       hairColor: pickUnlocked('hair_color', draft.hairColor),
-      top: pickUnlocked('top', draft.top),
-      bottom: pickUnlocked('bottom', draft.bottom),
-      shoes: pickUnlocked('shoes', draft.shoes),
-      topColor: pickUnlocked('clothes_color', draft.topColor),
-      bottomColor: pickUnlocked('clothes_color', draft.bottomColor),
-      shoesColor: pickUnlocked('clothes_color', draft.shoesColor),
+      top,
+      bottom,
+      shoes,
+      topColor: pickPieceColor(top),
+      bottomColor: pickPieceColor(bottom),
+      shoesColor: pickPieceColor(shoes),
       accessory: pickUnlocked('accessory', draft.accessory),
       mood: pickUnlocked('mood', draft.mood),
     });
@@ -150,9 +186,13 @@ export function AvatarEditor({
       const { data, error } = await supabase.rpc('buy_item', { p_item_id: item.id });
       if (error) throw error;
       onPurchased(item.id, data.remaining_coins);
-      setFeedback(`Cor ${item.name} desbloqueada! Agora vale para qualquer peça. ✨`);
+      setFeedback(
+        item.category === 'variant'
+          ? `Variação desbloqueada: ${item.name}! ✨`
+          : `Cor ${item.name} desbloqueada! ✨`
+      );
     } catch (err: any) {
-      setFeedback(err.message || 'Erro ao desbloquear a cor.');
+      setFeedback(err.message || 'Erro ao desbloquear a variação.');
     } finally {
       setBuyingColorId(null);
     }
@@ -378,9 +418,9 @@ export function AvatarEditor({
               />
             )}
 
-            {dyeField && (
+            {dyeField && draft[tab] !== 'shoe_barefoot' && byId.get(draft[tab]) && (
               <PieceColorPalette
-                title={`Cor da peça${byId.get(draft[tab]) ? ` — ${byId.get(draft[tab])!.name}` : ''}`}
+                title={`Variações de cor — ${byId.get(draft[tab])!.name}`}
                 colors={clothesDyes}
                 selectedId={draft[dyeField]}
                 ownedIds={ownedIds}
@@ -389,6 +429,13 @@ export function AvatarEditor({
                 hexOf={(i) => CLOTHES_DYE_HEX[i.id] || '#e5e7eb'}
                 onPick={(i) => setDraft((d) => ({ ...d, [dyeField]: i.id }))}
                 onBuy={handleBuyColor}
+                purchaseItemFor={(color) =>
+                  variationItem(byId.get(draft[tab])!, color, byId)
+                }
+                isColorUnlocked={(color) =>
+                  isPieceColorUnlocked(draft[tab], color, ownedIds)
+                }
+                buyNoun="variação"
               />
             )}
 
@@ -435,14 +482,14 @@ export function AvatarEditor({
               esse visual.
             </p>
             {lockedInDraft.some(
-              (i) => i.category !== 'clothes_color' && i.category !== 'hair_color'
+              (i) => i.category !== 'clothes_color' && i.category !== 'hair_color' && i.category !== 'variant'
             ) && (
             <button
               type="button"
               onClick={() =>
                 onGoToShop(
                   lockedInDraft.find(
-                    (i) => i.category !== 'clothes_color' && i.category !== 'hair_color'
+                    (i) => i.category !== 'clothes_color' && i.category !== 'hair_color' && i.category !== 'variant'
                   )!.category
                 )
               }

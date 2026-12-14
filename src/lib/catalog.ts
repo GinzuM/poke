@@ -1,4 +1,4 @@
-import { AvatarConfig, NormalizedAvatarConfig } from '@/types/database';
+import { AvatarConfig, CatalogItem, NormalizedAvatarConfig } from '@/types/database';
 
 export const DEFAULT_AVATAR: NormalizedAvatarConfig = {
   skin: '#ffc9a3',
@@ -66,9 +66,12 @@ export const HAIR_COLOR_HEX: Record<string, string> = {
   color_white: '#f2f0f5',
 };
 
-// Cores de peca: a mesma cor desbloqueada serve para superior, inferior e sapatos,
-// mas cada peca guarda a sua (topColor/bottomColor/shoesColor independentes).
-// dye_original = cor original da peca.
+// Variacoes de cor: cada peca (superior/inferior/sapatos) tem as SUAS
+// variacoes, desbloqueadas uma a uma e baratinhas. Comprar o vermelho do
+// Sueter Trico NAO libera vermelho para outra peca. dye_original = cor
+// original da peca (gratis); preto e branco tambem sao gratis. Quem comprou
+// uma cor dye_* no sistema antigo mantem um passe legado valido para
+// qualquer peca, para ninguem perder o que ja pagou.
 export const CLOTHES_DYE_HEX: Record<string, string> = {
   dye_original: '#e5e7eb',
   dye_black: '#2b2135',
@@ -162,3 +165,76 @@ export const PEDESTAL_COLORS = [
   '#f59e0b',
   '#ec4899',
 ];
+
+/** Ordem fixa das variacoes na paleta da peca. */
+export const PIECE_COLOR_ORDER = [
+  'dye_original', 'dye_black', 'dye_white', 'dye_brown', 'dye_red',
+  'dye_orange', 'dye_yellow', 'dye_green', 'dye_blue', 'dye_mint',
+  'dye_pink', 'dye_purple', 'dye_gold',
+];
+
+/**
+ * Preco de cada variacao (peca x cor), bem mais barato que a cor solta antiga:
+ * original/preto/branco gratis, cores comuns 15, vibrantes 20, dourado 30.
+ * Espelhado em supabase/migration_variacoes.sql.
+ */
+export const VARIATION_PRICE: Record<string, number> = {
+  dye_original: 0,
+  dye_black: 0,
+  dye_white: 0,
+  dye_brown: 15,
+  dye_red: 15,
+  dye_orange: 15,
+  dye_yellow: 15,
+  dye_green: 15,
+  dye_blue: 15,
+  dye_mint: 20,
+  dye_pink: 20,
+  dye_purple: 20,
+  dye_gold: 30,
+};
+
+/** Id deterministico da variacao de uma peca numa cor. */
+export function variantId(pieceId: string, colorId: string): string {
+  return `var_${pieceId}_${colorId}`;
+}
+
+/**
+ * A variacao (peca, cor) esta desbloqueada? Sim se a cor e gratis, se o
+ * jogador possui a variacao daquela peca, ou se possui a cor dye_* antiga
+ * (passe legado, vale para qualquer peca).
+ */
+export function isPieceColorUnlocked(
+  pieceId: string,
+  color: CatalogItem,
+  ownedIds: Set<string>
+): boolean {
+  return (
+    color.is_default ||
+    ownedIds.has(color.id) ||
+    ownedIds.has(variantId(pieceId, color.id))
+  );
+}
+
+/**
+ * Item compravel da variacao (peca, cor): usa o item 'variant' do catalogo
+ * quando ele ja existe no banco; antes da migration, monta um equivalente
+ * com o mesmo id/preco para a paleta ja mostrar o valor certinho.
+ */
+export function variationItem(
+  piece: CatalogItem,
+  color: CatalogItem,
+  catalogById: Map<string, CatalogItem>
+): CatalogItem {
+  const id = variantId(piece.id, color.id);
+  return (
+    catalogById.get(id) ?? {
+      id,
+      category: 'variant',
+      name: `${piece.name} — ${color.name}`,
+      description: `Variação ${color.name.toLowerCase()} só do ${piece.name}.`,
+      price_coins: VARIATION_PRICE[color.id] ?? 15,
+      is_default: (VARIATION_PRICE[color.id] ?? 15) === 0,
+    }
+  );
+}

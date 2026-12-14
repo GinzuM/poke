@@ -15,13 +15,23 @@ interface PieceColorPaletteProps {
   hexOf: (item: CatalogItem) => string;
   onPick: (item: CatalogItem) => void;
   onBuy: (item: CatalogItem) => void;
+  /**
+   * Item realmente comprado ao desbloquear a cor. Para roupa/sapato e a
+   * variacao daquela peca (var_<peca>_<cor>); para cabelo, a propria cor.
+   */
+  purchaseItemFor?: (color: CatalogItem) => CatalogItem;
+  /** Posse customizada (variacao da peca ou passe legado dye_*). */
+  isColorUnlocked?: (color: CatalogItem) => boolean;
+  /** 'variação' para roupa/sapato, 'cor' para cabelo. */
+  buyNoun?: string;
 }
 
 /**
- * Paleta de cores inline de UMA peca (blusa, calca, tenis ou cabelo).
- * Tocar numa cor troca so aquela peca, com preview imediato. Cor bloqueada
- * mostra preco/cadeado, entra no provador e pode ser desbloqueada aqui mesmo;
- * depois de desbloqueada, vale para qualquer peca.
+ * Paleta de variacoes de cor de UMA peca (blusa, calca, tenis ou cabelo).
+ * Cada peca tem as suas variacoes: desbloquear o vermelho de uma blusa nao
+ * libera vermelho para outra peca. Tocar numa cor troca so aquela peca, com
+ * preview imediato; variacao bloqueada mostra preco/cadeado e pode ser
+ * desbloqueada aqui mesmo, baratinha.
  */
 export function PieceColorPalette({
   title,
@@ -33,11 +43,21 @@ export function PieceColorPalette({
   hexOf,
   onPick,
   onBuy,
+  purchaseItemFor,
+  isColorUnlocked,
+  buyNoun = 'cor',
 }: PieceColorPaletteProps) {
   if (colors.length === 0) return null;
+  const unlockedOf = (color: CatalogItem) =>
+    isColorUnlocked ? isColorUnlocked(color) : color.is_default || ownedIds.has(color.id);
   const selected = colors.find((c) => c.id === selectedId);
-  const selectedLocked = !!selected && !selected.is_default && !ownedIds.has(selected.id);
-  const affordable = !!selected && coins >= selected.price_coins;
+  const selectedPurchase = selected
+    ? purchaseItemFor
+      ? purchaseItemFor(selected)
+      : selected
+    : null;
+  const selectedLocked = !!selected && !unlockedOf(selected);
+  const affordable = !!selectedPurchase && coins >= selectedPurchase.price_coins;
 
   return (
     <div className="space-y-2 rounded-2xl border border-white/10 bg-black/25 p-3">
@@ -54,7 +74,8 @@ export function PieceColorPalette({
 
       <div className="flex flex-wrap gap-2">
         {colors.map((col) => {
-          const unlocked = col.is_default || ownedIds.has(col.id);
+          const unlocked = unlockedOf(col);
+          const price = purchaseItemFor ? purchaseItemFor(col).price_coins : col.price_coins;
           const isSelected = selectedId === col.id;
           return (
             <button
@@ -63,7 +84,7 @@ export function PieceColorPalette({
               title={
                 unlocked
                   ? col.name
-                  : `${col.name} — testar e desbloquear por ${col.price_coins} moedas`
+                  : `${col.name} — testar e desbloquear por ${price} moedas`
               }
               onClick={() => onPick(col)}
               className="flex w-11 flex-col items-center gap-0.5"
@@ -91,26 +112,26 @@ export function PieceColorPalette({
                   unlocked ? 'text-zinc-400' : 'text-amber-400'
                 }`}
               >
-                {unlocked ? (col.id === 'dye_original' ? 'Original' : col.name) : `🪙 ${col.price_coins}`}
+                {unlocked ? (col.id === 'dye_original' ? 'Original' : col.name) : `🪙 ${price}`}
               </span>
             </button>
           );
         })}
       </div>
 
-      {selectedLocked && selected && (
+      {selectedLocked && selected && selectedPurchase && (
         <button
           type="button"
-          disabled={!affordable || buyingId === selected.id}
-          onClick={() => onBuy(selected)}
+          disabled={!affordable || buyingId === selectedPurchase.id}
+          onClick={() => onBuy(selectedPurchase)}
           className="arcade-btn-gold flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-[11px] font-black uppercase tracking-wide disabled:opacity-40"
         >
           <Coins className="h-3.5 w-3.5" />
-          {buyingId === selected.id
+          {buyingId === selectedPurchase.id
             ? 'Desbloqueando...'
             : affordable
-            ? `Desbloquear cor ${selected.name} por ${selected.price_coins} moedas`
-            : `Faltam ${selected.price_coins - coins} moedas para a cor ${selected.name}`}
+            ? `Desbloquear ${buyNoun} ${selected.name} por ${selectedPurchase.price_coins} moedas`
+            : `Faltam ${selectedPurchase.price_coins - coins} moedas para a ${buyNoun} ${selected.name}`}
         </button>
       )}
     </div>

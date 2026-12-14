@@ -45,6 +45,7 @@ export type ItemCategory =
   | 'bottom'
   | 'shoes'
   | 'clothes_color'
+  | 'variant'
   | 'outfit'
   | 'accessory'
   | 'mood'

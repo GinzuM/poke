@@ -398,7 +398,10 @@ export default function HomePage() {
               onSaved={(cfg) => setProfile({ ...profile, avatar_config: cfg })}
               onGoToShop={(category) => {
                 setShopInitialFilter(
-                  category && category !== 'clothes_color' && category !== 'hair_color'
+                  category &&
+                  category !== 'clothes_color' &&
+                  category !== 'hair_color' &&
+                  category !== 'variant'
                     ? category
                     : 'all'
                 );

@@ -3,7 +3,13 @@
 import React, { useMemo, useState } from 'react';
 import { Coins, Check, ShoppingBag, Eye, RotateCcw, X, Search, Lock } from 'lucide-react';
 import { CatalogItem, ItemCategory } from '@/types/database';
-import { CLOTHES_DYE_HEX, HAIR_COLOR_HEX } from '@/lib/catalog';
+import {
+  CLOTHES_DYE_HEX,
+  HAIR_COLOR_HEX,
+  PIECE_COLOR_ORDER,
+  isPieceColorUnlocked,
+  variationItem,
+} from '@/lib/catalog';
 import { CATEGORY_ICON, CATEGORY_LABEL, itemIcon } from '@/lib/itemIcons';
 import { getSupabase } from '@/lib/supabase/client';
 import { PieceColorPalette } from '@/components/avatar/PieceColorPalette';
@@ -191,8 +197,9 @@ export function ShopPanel({
     );
   };
 
-  // Paleta inline da peca em teste: cabelo usa hair_color, roupa/sapato
-  // usa clothes_color. Trocar a cor afeta so aquela peca no provador.
+  // Paleta de variacoes da peca em teste: cabelo usa hair_color; roupa e
+  // sapato mostram as variacoes daquela peca (posse por peca, precinho).
+  // Variacao nao e card da loja: so aparece aqui, na paleta da peca.
   const previewColorCategory: ItemCategory | null =
     previewItem?.category === 'hair'
       ? 'hair_color'
@@ -200,15 +207,17 @@ export function ShopPanel({
         ['top', 'bottom', 'shoes'].includes(previewItem.category)
       ? 'clothes_color'
       : null;
+  const catalogById = useMemo(() => new Map(catalog.map((i) => [i.id, i])), [catalog]);
   const previewColors = previewColorCategory
     ? catalog
         .filter((i) => i.category === previewColorCategory)
-        .sort(
-          (a, b) =>
-            Number(b.is_default || ownedIds.has(b.id)) -
-              Number(a.is_default || ownedIds.has(a.id)) ||
-            a.price_coins - b.price_coins ||
-            a.name.localeCompare(b.name)
+        .sort((a, b) =>
+          previewColorCategory === 'clothes_color'
+            ? PIECE_COLOR_ORDER.indexOf(a.id) - PIECE_COLOR_ORDER.indexOf(b.id)
+            : Number(b.is_default || ownedIds.has(b.id)) -
+                Number(a.is_default || ownedIds.has(a.id)) ||
+              a.price_coins - b.price_coins ||
+              a.name.localeCompare(b.name)
         )
     : [];
 
@@ -311,12 +320,15 @@ export function ShopPanel({
       </div>
 
       <div className="shrink-0 space-y-2 border-t border-white/10 bg-black/25 p-3">
-        {previewItem && previewColorCategory && previewColorId && (
+        {previewItem &&
+          previewColorCategory &&
+          previewColorId &&
+          previewItem.id !== 'shoe_barefoot' && (
           <PieceColorPalette
             title={
               previewItem.category === 'hair'
                 ? `Cor do cabelo — ${previewItem.name}`
-                : `Cor da peça — ${previewItem.name}`
+                : `Variações de cor — ${previewItem.name}`
             }
             colors={previewColors}
             selectedId={previewColorId}
@@ -330,6 +342,17 @@ export function ShopPanel({
             }
             onPick={(i) => onPreviewColor(i.id)}
             onBuy={handleBuy}
+            purchaseItemFor={
+              previewColorCategory === 'clothes_color'
+                ? (color) => variationItem(previewItem, color, catalogById)
+                : undefined
+            }
+            isColorUnlocked={
+              previewColorCategory === 'clothes_color'
+                ? (color) => isPieceColorUnlocked(previewItem.id, color, ownedIds)
+                : undefined
+            }
+            buyNoun={previewColorCategory === 'clothes_color' ? 'variação' : 'cor'}
           />
         )}
         {previewItem ? (
