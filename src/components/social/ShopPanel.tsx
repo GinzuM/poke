@@ -6,6 +6,7 @@ import { CatalogItem, ItemCategory } from '@/types/database';
 import { CLOTHES_DYE_HEX, HAIR_COLOR_HEX } from '@/lib/catalog';
 import { CATEGORY_ICON, CATEGORY_LABEL, itemIcon } from '@/lib/itemIcons';
 import { getSupabase } from '@/lib/supabase/client';
+import { PieceColorPalette } from '@/components/avatar/PieceColorPalette';
 
 interface ShopPanelProps {
   coins: number;
@@ -13,6 +14,9 @@ interface ShopPanelProps {
   ownedIds: Set<string>;
   previewItem: CatalogItem | null;
   onPreviewItem: (item: CatalogItem | null) => void;
+  /** Cor escolhida no provador para a peca em teste (so aquela peca). */
+  previewColorId: string | null;
+  onPreviewColor: (colorId: string) => void;
   onPurchased: (itemId: string, remainingCoins: number) => void;
   onClose: () => void;
   /** Categoria inicial (ex.: vindo da aba Ações do editor). */
@@ -22,7 +26,8 @@ interface ShopPanelProps {
 type ShopFilter = 'all' | 'actions' | ItemCategory;
 
 // Ordem das secoes na visao "Todos": acoes primeiro (pedido do Ginzu),
-// depois visual, cores/tinturas e humor.
+// depois visual e humor. Cor nao e categoria da loja: ela aparece inline
+// na paleta da peca em teste, no rodape do provador.
 const SECTION_ORDER: ItemCategory[] = [
   'emote',
   'poke',
@@ -33,8 +38,6 @@ const SECTION_ORDER: ItemCategory[] = [
   'shoes',
   'accessory',
   'mood',
-  'hair_color',
-  'clothes_color',
 ];
 
 const FILTERS: { id: ShopFilter; label: string; icon: string }[] = [
@@ -49,8 +52,6 @@ const FILTERS: { id: ShopFilter; label: string; icon: string }[] = [
   { id: 'shoes', label: 'Sapatos', icon: '👟' },
   { id: 'accessory', label: 'Acess.', icon: '✨' },
   { id: 'mood', label: 'Humor', icon: '😊' },
-  { id: 'hair_color', label: 'Cor', icon: '🎨' },
-  { id: 'clothes_color', label: 'Tintura', icon: '🫗' },
 ];
 
 const ACTION_CATEGORIES: ItemCategory[] = ['emote', 'poke', 'group_emote'];
@@ -61,6 +62,8 @@ export function ShopPanel({
   ownedIds,
   previewItem,
   onPreviewItem,
+  previewColorId,
+  onPreviewColor,
   onPurchased,
   onClose,
   initialFilter = 'all',
@@ -134,12 +137,7 @@ export function ShopPanel({
     const owned = item.is_default || ownedIds.has(item.id);
     const isPreviewing = previewItem?.id === item.id;
     const affordable = coins >= item.price_coins;
-    const colorDot =
-      item.category === 'hair_color'
-        ? HAIR_COLOR_HEX[item.id]
-        : item.category === 'clothes_color'
-        ? CLOTHES_DYE_HEX[item.id]
-        : null;
+    const colorDot = null;
     return (
       <button
         key={item.id}
@@ -192,6 +190,27 @@ export function ShopPanel({
       </button>
     );
   };
+
+  // Paleta inline da peca em teste: cabelo usa hair_color, roupa/sapato
+  // usa clothes_color. Trocar a cor afeta so aquela peca no provador.
+  const previewColorCategory: ItemCategory | null =
+    previewItem?.category === 'hair'
+      ? 'hair_color'
+      : previewItem &&
+        ['top', 'bottom', 'shoes'].includes(previewItem.category)
+      ? 'clothes_color'
+      : null;
+  const previewColors = previewColorCategory
+    ? catalog
+        .filter((i) => i.category === previewColorCategory)
+        .sort(
+          (a, b) =>
+            Number(b.is_default || ownedIds.has(b.id)) -
+              Number(a.is_default || ownedIds.has(a.id)) ||
+            a.price_coins - b.price_coins ||
+            a.name.localeCompare(b.name)
+        )
+    : [];
 
   return (
     <div className="arcade-glass flex h-full flex-col overflow-hidden rounded-2xl">
@@ -291,7 +310,28 @@ export function ShopPanel({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-white/10 bg-black/25 p-3">
+      <div className="shrink-0 space-y-2 border-t border-white/10 bg-black/25 p-3">
+        {previewItem && previewColorCategory && previewColorId && (
+          <PieceColorPalette
+            title={
+              previewItem.category === 'hair'
+                ? `Cor do cabelo — ${previewItem.name}`
+                : `Cor da peça — ${previewItem.name}`
+            }
+            colors={previewColors}
+            selectedId={previewColorId}
+            ownedIds={ownedIds}
+            coins={coins}
+            buyingId={buyingId}
+            hexOf={(i) =>
+              previewColorCategory === 'hair_color'
+                ? HAIR_COLOR_HEX[i.id] || '#2e2733'
+                : CLOTHES_DYE_HEX[i.id] || '#e5e7eb'
+            }
+            onPick={(i) => onPreviewColor(i.id)}
+            onBuy={handleBuy}
+          />
+        )}
         {previewItem ? (
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">

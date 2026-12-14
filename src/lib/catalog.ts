@@ -66,8 +66,9 @@ export const HAIR_COLOR_HEX: Record<string, string> = {
   color_white: '#f2f0f5',
 };
 
-// Tinturas de roupa: a mesma tintura comprada serve para superior, inferior e sapatos.
-// dye_original = sem tintura, mantem as cores originais da peca.
+// Cores de peca: a mesma cor desbloqueada serve para superior, inferior e sapatos,
+// mas cada peca guarda a sua (topColor/bottomColor/shoesColor independentes).
+// dye_original = cor original da peca.
 export const CLOTHES_DYE_HEX: Record<string, string> = {
   dye_original: '#e5e7eb',
   dye_black: '#2b2135',

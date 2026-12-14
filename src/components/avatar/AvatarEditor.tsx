@@ -5,12 +5,15 @@ import { Lock, Check, Save, Sparkles, X, Shuffle, Search, Coins, ShoppingBag, Ey
 import { AvatarConfig, CatalogItem, ItemCategory, NormalizedAvatarConfig } from '@/types/database';
 import { CLOTHES_DYE_HEX, HAIR_COLOR_HEX, normalizeAvatarConfig, SKIN_PALETTE } from '@/lib/catalog';
 import { itemIcon } from '@/lib/itemIcons';
+import { PieceColorPalette } from '@/components/avatar/PieceColorPalette';
 import { getSupabase } from '@/lib/supabase/client';
 
 interface AvatarEditorProps {
   initialConfig: AvatarConfig;
   catalog: CatalogItem[];
   ownedIds: Set<string>;
+  coins: number;
+  onPurchased: (itemId: string, remainingCoins: number) => void;
   onChangePreview: (draft: NormalizedAvatarConfig) => void;
   onSaved: (newConfig: NormalizedAvatarConfig) => void;
   /** Abre a loja; com categoria, ja abre filtrada nela (ex.: 'emote'). */
@@ -41,6 +44,8 @@ export function AvatarEditor({
   initialConfig,
   catalog,
   ownedIds,
+  coins,
+  onPurchased,
   onChangePreview,
   onSaved,
   onGoToShop,
@@ -53,6 +58,7 @@ export function AvatarEditor({
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [buyingColorId, setBuyingColorId] = useState<string | null>(null);
 
   useEffect(() => {
     onChangePreview(draft);
@@ -136,10 +142,26 @@ export function AvatarEditor({
     setFeedback(null);
   }
 
+  async function handleBuyColor(item: CatalogItem) {
+    setBuyingColorId(item.id);
+    setFeedback(null);
+    try {
+      const supabase = getSupabase();
+      const { data, error } = await supabase.rpc('buy_item', { p_item_id: item.id });
+      if (error) throw error;
+      onPurchased(item.id, data.remaining_coins);
+      setFeedback(`Cor ${item.name} desbloqueada! Agora vale para qualquer peça. ✨`);
+    } catch (err: any) {
+      setFeedback(err.message || 'Erro ao desbloquear a cor.');
+    } finally {
+      setBuyingColorId(null);
+    }
+  }
+
   async function handleSave() {
     if (lockedInDraft.length > 0) {
       setFeedback(
-        `Você está testando ${lockedInDraft.map((i) => i.name).join(', ')}. Compre na loja para salvar esse visual.`
+        `Você está testando ${lockedInDraft.map((i) => i.name).join(', ')}. Desbloqueie para salvar esse visual.`
       );
       return;
     }
@@ -169,59 +191,6 @@ export function AvatarEditor({
       setSaving(false);
     }
   }
-
-  const renderColorRow = (
-    title: string,
-    items: CatalogItem[],
-    selectedId: string,
-    hexOf: (i: CatalogItem) => string,
-    onPick: (i: CatalogItem) => void
-  ) => (
-    <div className="space-y-2 rounded-2xl border border-white/10 bg-black/25 p-3">
-      <div className="text-[10px] font-black uppercase tracking-wider text-zinc-300">{title}</div>
-      <div className="flex flex-wrap gap-2">
-        {items.map((col) => {
-          const unlocked = isUnlocked(col);
-          const selected = selectedId === col.id;
-          return (
-            <button
-              key={col.id}
-              type="button"
-              title={unlocked ? col.name : `${col.name} — testar (${col.price_coins} moedas na loja)`}
-              onClick={() => onPick(col)}
-              className="flex w-11 flex-col items-center gap-0.5"
-            >
-              <span
-                className={`relative flex h-10 w-10 items-center justify-center rounded-full border-2 transition ${
-                  selected
-                    ? 'scale-110 border-white ring-2 ring-violet-400'
-                    : unlocked
-                    ? 'border-white/30 hover:scale-105'
-                    : 'border-white/15 opacity-70 hover:opacity-100'
-                }`}
-                style={
-                  col.id === 'dye_original'
-                    ? { background: 'linear-gradient(135deg,#f8fafc 50%,#2b2135 50%)' }
-                    : { backgroundColor: hexOf(col) }
-                }
-              >
-                {!unlocked && <Lock className="h-3.5 w-3.5 text-white drop-shadow" />}
-                {selected && unlocked && <Check className="h-4 w-4 text-white drop-shadow" />}
-                {selected && !unlocked && <Eye className="h-4 w-4 text-white drop-shadow" />}
-              </span>
-              <span
-                className={`text-[9px] font-bold leading-none ${
-                  unlocked ? 'text-zinc-400' : 'text-amber-400'
-                }`}
-              >
-                {unlocked ? col.name : `🪙 ${col.price_coins}`}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
 
   const renderItemCard = (item: CatalogItem, selected: boolean, onClick: () => void) => {
     const unlocked = isUnlocked(item);
@@ -395,25 +364,33 @@ export function AvatarEditor({
           </div>
         ) : (
           <>
-            {tab === 'hair' &&
-              hairColors.length > 0 &&
-              renderColorRow(
-                '🎨 Cor do cabelo',
-                hairColors,
-                draft.hairColor,
-                (i) => HAIR_COLOR_HEX[i.id] || '#2e2733',
-                (i) => setDraft((d) => ({ ...d, hairColor: i.id }))
-              )}
+            {tab === 'hair' && (
+              <PieceColorPalette
+                title={`Cor do cabelo${byId.get(draft.hair) ? ` — ${byId.get(draft.hair)!.name}` : ''}`}
+                colors={hairColors}
+                selectedId={draft.hairColor}
+                ownedIds={ownedIds}
+                coins={coins}
+                buyingId={buyingColorId}
+                hexOf={(i) => HAIR_COLOR_HEX[i.id] || '#2e2733'}
+                onPick={(i) => setDraft((d) => ({ ...d, hairColor: i.id }))}
+                onBuy={handleBuyColor}
+              />
+            )}
 
-            {dyeField &&
-              clothesDyes.length > 0 &&
-              renderColorRow(
-                '🫗 Tintura da roupa (vale p/ superior, inferior e sapatos)',
-                clothesDyes,
-                draft[dyeField],
-                (i) => CLOTHES_DYE_HEX[i.id] || '#e5e7eb',
-                (i) => setDraft((d) => ({ ...d, [dyeField]: i.id }))
-              )}
+            {dyeField && (
+              <PieceColorPalette
+                title={`Cor da peça${byId.get(draft[tab]) ? ` — ${byId.get(draft[tab])!.name}` : ''}`}
+                colors={clothesDyes}
+                selectedId={draft[dyeField]}
+                ownedIds={ownedIds}
+                coins={coins}
+                buyingId={buyingColorId}
+                hexOf={(i) => CLOTHES_DYE_HEX[i.id] || '#e5e7eb'}
+                onPick={(i) => setDraft((d) => ({ ...d, [dyeField]: i.id }))}
+                onBuy={handleBuyColor}
+              />
+            )}
 
             {ownedInTab.length > 0 && (
               <div className="space-y-2">
@@ -457,13 +434,23 @@ export function AvatarEditor({
               👁️ Testando: {lockedInDraft.map((i) => i.name).join(', ')} — compre para salvar
               esse visual.
             </p>
+            {lockedInDraft.some(
+              (i) => i.category !== 'clothes_color' && i.category !== 'hair_color'
+            ) && (
             <button
               type="button"
-              onClick={() => onGoToShop(lockedInDraft[0].category)}
+              onClick={() =>
+                onGoToShop(
+                  lockedInDraft.find(
+                    (i) => i.category !== 'clothes_color' && i.category !== 'hair_color'
+                  )!.category
+                )
+              }
               className="arcade-btn-gold flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-black uppercase tracking-wider"
             >
               <ShoppingBag className="h-4 w-4" /> Comprar na loja
             </button>
+            )}
           </>
         ) : (
           feedback && (

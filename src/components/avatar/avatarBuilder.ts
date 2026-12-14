@@ -65,8 +65,8 @@ function shadeOf(mat: THREE.MeshToonMaterial, factor: number): THREE.MeshToonMat
   return m;
 }
 
-// Tintura de roupa: troca o matiz das cores saturadas da peca pelo matiz da
-// tintura, preservando luminosidade (sombras/detalhes continuam) e deixando
+// Cor da peca: troca o matiz das cores saturadas da peca pelo matiz da
+// cor escolhida, preservando luminosidade (sombras/detalhes continuam) e deixando
 // neutros (branco/preto/cinza: solas, golas, camisa do terno) intactos.
 // dye_original nao mexe em nada. Materiais compartilhados (pele) sao pulados.
 function applyDye(groups: THREE.Group[], dyeId: string, skip: THREE.Material[]) {
@@ -90,7 +90,7 @@ function applyDye(groups: THREE.Group[], dyeId: string, skip: THREE.Material[]) 
         if (!m.color) return;
         if ((m as any).map) {
           // Textura (ex.: xadrez da flanela): tinge multiplicando por uma
-          // versao clara da tintura, sem apagar o desenho.
+          // versao clara da cor, sem apagar o desenho.
           m.color.copy(dye).lerp(new THREE.Color(0xffffff), 0.45);
           return;
         }

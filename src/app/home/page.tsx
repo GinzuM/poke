@@ -53,6 +53,14 @@ export default function HomePage() {
   // Provador ao vivo (Editor de Avatar + Loja)
   const [editorDraft, setEditorDraft] = useState<NormalizedAvatarConfig | null>(null);
   const [shopPreviewItem, setShopPreviewItem] = useState<CatalogItem | null>(null);
+  // Cor escolhida no provador, uma por slot: trocar a cor da blusa nao
+  // mexe na calca, no tenis nem no cabelo. null = cor salva no avatar.
+  const [shopPreviewColors, setShopPreviewColors] = useState<{
+    hairColor: string | null;
+    topColor: string | null;
+    bottomColor: string | null;
+    shoesColor: string | null;
+  }>({ hairColor: null, topColor: null, bottomColor: null, shoesColor: null });
   const [shopInitialFilter, setShopInitialFilter] = useState<'all' | ItemCategory>('all');
 
   // Multi-chat 1v1 + contador de nao lidas por amigo
@@ -194,14 +202,18 @@ export default function HomePage() {
       if (shopPreviewItem.category === 'shoes') base.shoes = shopPreviewItem.id;
       if (shopPreviewItem.category === 'accessory') base.accessory = shopPreviewItem.id;
       if (shopPreviewItem.category === 'mood') base.mood = shopPreviewItem.id;
-      if (shopPreviewItem.category === 'clothes_color') {
-        base.topColor = shopPreviewItem.id;
-        base.bottomColor = shopPreviewItem.id;
-        base.shoesColor = shopPreviewItem.id;
-      }
+      // Cor do provador vale so para a peca em teste.
+      if (shopPreviewItem.category === 'hair' && shopPreviewColors.hairColor)
+        base.hairColor = shopPreviewColors.hairColor;
+      if (shopPreviewItem.category === 'top' && shopPreviewColors.topColor)
+        base.topColor = shopPreviewColors.topColor;
+      if (shopPreviewItem.category === 'bottom' && shopPreviewColors.bottomColor)
+        base.bottomColor = shopPreviewColors.bottomColor;
+      if (shopPreviewItem.category === 'shoes' && shopPreviewColors.shoesColor)
+        base.shoesColor = shopPreviewColors.shoesColor;
     }
     return base;
-  }, [profile, activeDrawer, editorDraft, shopPreviewItem]);
+  }, [profile, activeDrawer, editorDraft, shopPreviewItem, shopPreviewColors]);
 
   const stagePokeAnim =
     activeDrawer === 'shop' &&
@@ -222,13 +234,45 @@ export default function HomePage() {
       ? [PREVIEW_BUDDY_AVATAR, stageAvatarConfig, PREVIEW_BUDDY_2_AVATAR]
       : null;
 
+  const shopPreviewColorId =
+    shopPreviewItem?.category === 'hair'
+      ? shopPreviewColors.hairColor ??
+        normalizeAvatarConfig(profile?.avatar_config).hairColor
+      : shopPreviewItem?.category === 'top'
+      ? shopPreviewColors.topColor ??
+        normalizeAvatarConfig(profile?.avatar_config).topColor
+      : shopPreviewItem?.category === 'bottom'
+      ? shopPreviewColors.bottomColor ??
+        normalizeAvatarConfig(profile?.avatar_config).bottomColor
+      : shopPreviewItem?.category === 'shoes'
+      ? shopPreviewColors.shoesColor ??
+        normalizeAvatarConfig(profile?.avatar_config).shoesColor
+      : null;
+
+  function handleShopPreviewColor(colorId: string) {
+    if (!shopPreviewItem) return;
+    const field =
+      shopPreviewItem.category === 'hair'
+        ? 'hairColor'
+        : shopPreviewItem.category === 'top'
+        ? 'topColor'
+        : shopPreviewItem.category === 'bottom'
+        ? 'bottomColor'
+        : shopPreviewItem.category === 'shoes'
+        ? 'shoesColor'
+        : null;
+    if (field) setShopPreviewColors((prev) => ({ ...prev, [field]: colorId }));
+  }
+
   function toggleDrawer(id: DrawerId) {
     if (activeDrawer === id) {
       setActiveDrawer(null);
       setShopPreviewItem(null);
+      setShopPreviewColors({ hairColor: null, topColor: null, bottomColor: null, shoesColor: null });
       setEditorDraft(null);
     } else {
       setShopPreviewItem(null);
+      setShopPreviewColors({ hairColor: null, topColor: null, bottomColor: null, shoesColor: null });
       setEditorDraft(null);
       setActiveDrawer(id);
     }
@@ -345,10 +389,19 @@ export default function HomePage() {
               initialConfig={profile.avatar_config}
               catalog={catalog}
               ownedIds={ownedIds}
+              coins={profile.coins}
+              onPurchased={(itemId, remaining) => {
+                setOwnedIds((prev) => new Set([...Array.from(prev), itemId]));
+                setProfile({ ...profile, coins: remaining });
+              }}
               onChangePreview={setEditorDraft}
               onSaved={(cfg) => setProfile({ ...profile, avatar_config: cfg })}
               onGoToShop={(category) => {
-                setShopInitialFilter(category ?? 'all');
+                setShopInitialFilter(
+                  category && category !== 'clothes_color' && category !== 'hair_color'
+                    ? category
+                    : 'all'
+                );
                 setShopPreviewItem(null);
                 setEditorDraft(null);
                 setActiveDrawer('shop');
@@ -366,6 +419,8 @@ export default function HomePage() {
               ownedIds={ownedIds}
               previewItem={shopPreviewItem}
               onPreviewItem={setShopPreviewItem}
+              previewColorId={shopPreviewColorId}
+              onPreviewColor={handleShopPreviewColor}
               onPurchased={(itemId, remaining) => {
                 setOwnedIds((prev) => new Set([...Array.from(prev), itemId]));
                 setProfile({ ...profile, coins: remaining });
