@@ -297,7 +297,7 @@ export default function HomePage() {
   const xpPct = Math.min(100, Math.max(8, ((profile.global_xp - prevXp) / Math.max(1, nextXp - prevXp)) * 100));
 
   return (
-    <main className="relative h-[100dvh] w-screen overflow-hidden bg-[#090914] select-none">
+    <main className={`relative h-[100dvh] w-screen overflow-hidden bg-[#090914] select-none ${activeDrawer ? 'bp-drawer-open' : ''}`}>
       {/* PALCO 3D FULLSCREEN */}
       <div className="absolute inset-0">
         <AvatarPreviewCanvas
@@ -525,6 +525,8 @@ export default function HomePage() {
           </button>
         </div>
       </footer>
+
+      <div className="bp-version">BuddyPoke v3 · 20/12</div>
 
       {/* MODAL DE SALAS / CRIAR PARTIDA */}
       {showLobbyBrowser && (

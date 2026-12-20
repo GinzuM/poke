@@ -33,7 +33,8 @@ function StageGroup({
     // Painel aberto: no landscape/desktop o boneco vai pra esquerda; no
     // portrait (bottom-sheet embaixo) ele sobe, pra continuar inteiro
     // visivel acima da folha em vez de ficar atras dela.
-    const targetX = shiftLeft && !portrait ? -0.95 : 0;
+    const lowLand = !portrait && size.height <= 500;
+    const targetX = shiftLeft && !portrait ? (lowLand ? -1.52 : -0.95) : 0;
     const targetY = -0.7 + (shiftLeft && portrait ? 0.62 : 0);
     const k = Math.min(1, delta * 7);
     groupRef.current.position.x = THREE.MathUtils.lerp(groupRef.current.position.x, targetX, k);
@@ -42,12 +43,12 @@ function StageGroup({
     // cabeca-pes com margem, em vez de cortar (distancia fixa antiga).
     const cam = state.camera as THREE.PerspectiveCamera;
     const aspect = size.width / Math.max(1, size.height);
-    const baseZ = isGroup ? 4.9 : isPair ? 4.4 : 3.65;
+    const baseZ = isGroup ? 4.9 : isPair ? 4.4 : shiftLeft && lowLand ? 3.05 : 3.65;
     const fitZ = aspect < 1 ? baseZ / Math.max(0.52, aspect * 1.25) : baseZ;
     const targetZ = Math.min(7.2, fitZ);
     cam.position.z = THREE.MathUtils.lerp(cam.position.z, targetZ, k);
     cam.position.y = THREE.MathUtils.lerp(cam.position.y, shiftLeft && portrait ? 0.95 : 0.55, k);
-    cam.lookAt(shiftLeft && !portrait ? -0.95 : 0, shiftLeft && portrait ? 0.55 : 0.08, 0);
+    cam.lookAt(targetX, shiftLeft && portrait ? 0.55 : 0.08, 0);
   });
 
   const pedR = isGroup ? 1.72 : isPair ? 1.38 : 0.92;
