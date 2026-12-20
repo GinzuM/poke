@@ -138,7 +138,7 @@ export function PlayerCardModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl arcade-glass rounded-3xl overflow-hidden max-h-[90dvh] flex flex-col border border-violet-400/30 shadow-2xl"
+        className="w-full max-w-2xl arcade-glass rounded-3xl overflow-hidden max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] flex flex-col border border-violet-400/30 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* TOPO DO CARTAO */}

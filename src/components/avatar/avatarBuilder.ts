@@ -1320,6 +1320,29 @@ export function buildCharacterRig(initialCfg: NormalizedAvatarConfig): Character
   const root = new THREE.Group();
   root.scale.setScalar(CHAR_SCALE);
 
+  // Sombra de contato barata (textura radial): ancora o boneco no chao em
+  // qualquer cena sem shadow map pesado. Fica no root, nao balanca com o idle.
+  {
+    const cnv = document.createElement('canvas');
+    cnv.width = cnv.height = 128;
+    const ctx = cnv.getContext('2d')!;
+    const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(8,4,20,0.55)');
+    grad.addColorStop(0.65, 'rgba(8,4,20,0.28)');
+    grad.addColorStop(1, 'rgba(8,4,20,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(cnv);
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.5, 2.5),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.015;
+    shadow.renderOrder = -1;
+    root.add(shadow);
+  }
+
   const body = new THREE.Group();
   root.add(body);
 
@@ -1376,8 +1399,8 @@ export function buildCharacterRig(initialCfg: NormalizedAvatarConfig): Character
   [-1, 1].forEach((s) => {
     const eye = new THREE.Group();
     eye.position.set(0.27 * s, 0.03, 0.66);
-    ball(eye, 0.145, whiteMat, 0, 0, 0, 0.92, 1.22, 0.5);
-    ball(eye, 0.095, toon(0x33231f), 0, -0.01, 0.045, 0.9, 1.25, 0.45);
+    ball(eye, 0.152, whiteMat, 0, 0, 0, 0.92, 1.24, 0.5);
+    ball(eye, 0.1, toon(0x2a1a20), 0, -0.01, 0.045, 0.9, 1.27, 0.45);
     ball(eye, 0.034, basic(0xffffff), -0.035, 0.055, 0.085);
     ball(eye, 0.018, basic(0xffffff), 0.04, -0.05, 0.085);
     const lash = addMesh(eye, new THREE.TorusGeometry(0.135, 0.022, 8, 18, Math.PI * 0.95), darkMat, 0, 0.045, 0.05);
@@ -1657,14 +1680,22 @@ export function updateCharacterPose(
   animElapsed: number,
   groupIndex = 0
 ) {
-  // 1. Reset pose idle
-  const breathe = Math.sin(t * 2.1 + phase) * 0.018;
-  rig.body.position.set(0, 0, 0);
-  rig.body.scale.set(1, 1 + breathe, 1);
-  rig.body.rotation.set(0, 0, 0);
+  // 1. Reset pose idle (vivo: respiracao com squash, troca de peso lenta,
+  // cabeca olhando ao redor de vez em quando, bracos defasados)
+  const breathe = Math.sin(t * 2.1 + phase) * 0.02;
+  const weight = Math.sin(t * 0.55 + phase * 1.7);
+  rig.body.position.set(weight * 0.045, Math.abs(Math.sin(t * 2.1 + phase)) * 0.018, 0);
+  rig.body.scale.set(1 - breathe * 0.45, 1 + breathe, 1 - breathe * 0.3);
+  rig.body.rotation.set(0, weight * 0.05, weight * 0.022);
 
-  rig.headG.rotation.set(0, 0, Math.sin(t * 1.1 + phase) * 0.045);
-  rig.headG.position.set(0, HEAD.y + Math.sin(t * 2.1 + phase) * 0.02, 0);
+  const lookCycle = (t * 0.16 + phase) % 1;
+  const lookYaw = lookCycle < 0.62 ? 0 : Math.sin((lookCycle - 0.62) / 0.38 * Math.PI) * 0.34 * (Math.floor(t * 0.16 + phase) % 2 === 0 ? 1 : -1);
+  rig.headG.rotation.set(
+    Math.sin(t * 0.9 + phase) * 0.035,
+    lookYaw + Math.sin(t * 0.7 + phase) * 0.04,
+    Math.sin(t * 1.1 + phase) * 0.05 - weight * 0.03
+  );
+  rig.headG.position.set(0, HEAD.y + Math.sin(t * 2.1 + phase) * 0.024, 0);
 
   rig.armL.rotation.set(
     Math.sin(t * 1.6 + phase) * 0.07,
@@ -1691,8 +1722,11 @@ export function updateCharacterPose(
     tear.visible = false;
   });
 
-  const blinkCycle = (t + phase) % 3.5;
-  const eyeScale = blinkCycle < 0.11 ? 0.12 : 1;
+  // Piscar suave e irregular (as vezes pisca duas vezes seguidas)
+  const blinkPeriod = 3.1 + Math.sin(phase * 7.3) * 0.9;
+  const blinkCycle = (t + phase * 2.7) % blinkPeriod;
+  const blinkPhase = blinkCycle < 0.16 ? blinkCycle / 0.16 : blinkCycle > 0.34 && blinkCycle < 0.5 && Math.sin(phase * 3.1) > 0.25 ? (blinkCycle - 0.34) / 0.16 : -1;
+  const eyeScale = blinkPhase >= 0 ? 1 - Math.sin(blinkPhase * Math.PI) * 0.88 : 1;
   rig.eyes.forEach((e) => {
     e.scale.y = eyeScale;
   });

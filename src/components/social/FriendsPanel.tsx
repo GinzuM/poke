@@ -89,7 +89,7 @@ export function FriendsPanel({
         </div>
         <button
           onClick={onClose}
-          className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-300"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/15 text-zinc-300"
         >
           <X className="w-4 h-4" />
         </button>
@@ -124,7 +124,7 @@ export function FriendsPanel({
                 <div className="flex gap-1">
                   <button
                     onClick={() => onViewProfile(u)}
-                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
                   >
                     <Eye className="w-3.5 h-3.5" />
                   </button>
@@ -149,13 +149,13 @@ export function FriendsPanel({
                 <div className="flex gap-1">
                   <button
                     onClick={() => acceptRequest(req.id)}
-                    className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-500"
                   >
                     <Check className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={() => removeFriendship(req.id)}
-                    className="p-1.5 rounded-lg bg-red-700 hover:bg-red-600"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-red-700 hover:bg-red-600"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -195,14 +195,14 @@ export function FriendsPanel({
                   <div className="flex gap-1 shrink-0">
                     <button
                       onClick={() => onViewProfile(p)}
-                      className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-300"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-zinc-300"
                       title="Ver Cartão"
                     >
                       <Eye className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => onOpenDM(p)}
-                      className="p-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-violet-600 hover:bg-violet-500 text-white"
                       title="Conversar"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />

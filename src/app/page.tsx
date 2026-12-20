@@ -81,7 +81,7 @@ export default function LoginPage() {
 
       {/* Overlay de Login */}
       <div className="relative z-10 h-full w-full flex items-center justify-center md:justify-end px-4 md:px-14 overflow-y-auto py-4">
-        <div className="w-full max-w-sm arcade-glass rounded-3xl p-5 space-y-4">
+        <div className="w-full max-w-sm max-h-[92dvh] overflow-y-auto game-scroll arcade-glass rounded-3xl p-5 space-y-4">
           <div className="text-center space-y-1">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-600/25 border border-violet-400/40 text-[11px] font-black text-violet-200 uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5" /> PartyPoke

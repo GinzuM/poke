@@ -175,7 +175,7 @@ export function DirectChatPanel({
         </div>
         <button
           onClick={onClose}
-          className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-300"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/15 text-zinc-300"
         >
           <X className="w-4 h-4" />
         </button>

@@ -232,7 +232,7 @@ export function ShopPanel({
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg bg-white/5 p-1.5 text-zinc-300 hover:bg-white/15"
+            className="rounded-lg bg-white/5 min-h-[44px] min-w-[44px] flex items-center justify-center text-zinc-300 hover:bg-white/15"
           >
             <X className="h-4 w-4" />
           </button>

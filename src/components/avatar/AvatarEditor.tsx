@@ -287,14 +287,14 @@ export function AvatarEditor({
           <button
             type="button"
             onClick={handleRandomizeUnlocked}
-            className="flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-zinc-200 hover:bg-white/20"
+            className="flex items-center gap-1 rounded-lg bg-white/10 px-2.5 min-h-[44px] text-[11px] font-bold text-zinc-200 hover:bg-white/20"
             title="Aleatorizar com seus itens desbloqueados"
           >
             <Shuffle className="h-3.5 w-3.5 text-amber-300" /> Aleatório
           </button>
           <button
             onClick={onClose}
-            className="rounded-lg bg-white/5 p-1.5 text-zinc-300 hover:bg-white/15"
+            className="rounded-lg bg-white/5 min-h-[44px] min-w-[44px] flex items-center justify-center text-zinc-300 hover:bg-white/15"
           >
             <X className="h-4 w-4" />
           </button>
@@ -478,7 +478,7 @@ export function AvatarEditor({
                   )!.category
                 )
               }
-              className="arcade-btn-gold flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-black uppercase tracking-wider"
+              className="arcade-btn-gold flex w-full items-center justify-center gap-2 rounded-xl min-h-[48px] py-3 text-xs font-black uppercase tracking-wider"
             >
               <ShoppingBag className="h-4 w-4" /> Comprar na loja
             </button>
@@ -492,7 +492,7 @@ export function AvatarEditor({
         <button
           onClick={handleSave}
           disabled={saving}
-          className="arcade-btn-violet flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-black uppercase tracking-wider disabled:opacity-50"
+          className="arcade-btn-violet flex w-full items-center justify-center gap-2 rounded-xl min-h-[48px] py-3 text-xs font-black uppercase tracking-wider disabled:opacity-50"
         >
           <Save className="h-4 w-4" />
           {saving ? 'Salvando...' : 'Salvar Visual'}

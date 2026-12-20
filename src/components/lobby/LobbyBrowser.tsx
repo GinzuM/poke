@@ -114,7 +114,7 @@ export function LobbyBrowser({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
-      <div className="w-full max-w-2xl arcade-glass rounded-2xl overflow-hidden max-h-[90dvh] flex flex-col">
+      <div className="w-full max-w-2xl arcade-glass rounded-2xl overflow-hidden max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] flex flex-col">
         {/* Header */}
         <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2">
@@ -141,7 +141,7 @@ export function LobbyBrowser({
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-300"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/15 text-zinc-300"
           >
             <X className="w-4 h-4" />
           </button>

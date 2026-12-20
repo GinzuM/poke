@@ -433,7 +433,7 @@ export default function LobbyPage() {
         <div className="flex items-center gap-2 min-w-0">
           <button
             onClick={handleLeave}
-            className="arcade-glass p-2 rounded-full text-zinc-200 hover:border-red-400/50 shrink-0"
+            className="arcade-glass min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-zinc-200 hover:border-red-400/50 shrink-0"
             title="Sair"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -468,7 +468,7 @@ export default function LobbyPage() {
           {lobby.status === 'waiting' && isHost && (
             <button
               onClick={() => rpcAction('start_next_round')}
-              className="px-4 py-2 rounded-xl arcade-btn-emerald text-xs font-black uppercase tracking-wider flex items-center gap-1.5"
+              className="px-4 min-h-[44px] rounded-xl arcade-btn-emerald text-xs font-black uppercase tracking-wider flex items-center gap-1.5"
             >
               <Play className="w-3.5 h-3.5 fill-current" /> Iniciar
             </button>
@@ -576,14 +576,14 @@ export default function LobbyPage() {
             </Canvas>
 
             {/* Dica sutil no topo do palco */}
-            <div className="absolute top-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/55 border border-white/10 text-[10px] font-semibold text-zinc-300 pointer-events-none whitespace-nowrap">
+            <div className="absolute top-2.5 left-1/2 -translate-x-1/2 max-w-[calc(100%-1rem)] truncate px-3 py-1 rounded-full bg-black/55 border border-white/10 text-[10px] font-semibold text-zinc-300 pointer-events-none">
               Toque em um jogador para ver Cartão ou mandar Poke
             </div>
 
             {/* Bandeja de Emotes (Grupo 2+ e Solo) no canto inferior direito */}
             <div className="absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2">
               {emotesOpen && (
-                <div className="arcade-glass rounded-2xl p-2.5 w-64 sm:w-72 border border-violet-400/40 space-y-2">
+                <div className="arcade-glass rounded-2xl p-2.5 w-[min(18rem,calc(100vw-1.5rem))] sm:w-72 max-h-[62dvh] overflow-y-auto game-scroll border border-violet-400/40 space-y-2">
                   <div className="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-black/45 text-[11px] font-black">
                     <button
                       type="button"

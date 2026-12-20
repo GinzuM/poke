@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { AvatarConfig } from '@/types/database';
@@ -23,17 +23,31 @@ function StageGroup({
   showGrid: boolean;
 }) {
   const groupRef = useRef<THREE.Group>(null);
+  const size = useThree((s) => s.size);
+  const portrait = size.height > size.width;
   const isGroup = Boolean(groupConfigs && groupConfigs.length >= 2);
   const isPair = !isGroup && Boolean(buddyConfig);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     if (!groupRef.current) return;
-    const targetX = shiftLeft ? -0.95 : 0;
-    groupRef.current.position.x = THREE.MathUtils.lerp(
-      groupRef.current.position.x,
-      targetX,
-      Math.min(1, delta * 7)
-    );
+    // Painel aberto: no landscape/desktop o boneco vai pra esquerda; no
+    // portrait (bottom-sheet embaixo) ele sobe, pra continuar inteiro
+    // visivel acima da folha em vez de ficar atras dela.
+    const targetX = shiftLeft && !portrait ? -0.95 : 0;
+    const targetY = -0.7 + (shiftLeft && portrait ? 0.62 : 0);
+    const k = Math.min(1, delta * 7);
+    groupRef.current.position.x = THREE.MathUtils.lerp(groupRef.current.position.x, targetX, k);
+    groupRef.current.position.y = THREE.MathUtils.lerp(groupRef.current.position.y, targetY, k);
+    // Camera enquadra pelo aspect: tela estreita/baixa afasta pra caber
+    // cabeca-pes com margem, em vez de cortar (distancia fixa antiga).
+    const cam = state.camera as THREE.PerspectiveCamera;
+    const aspect = size.width / Math.max(1, size.height);
+    const baseZ = isGroup ? 4.9 : isPair ? 4.4 : 3.65;
+    const fitZ = aspect < 1 ? baseZ / Math.max(0.52, aspect * 1.25) : baseZ;
+    const targetZ = Math.min(7.2, fitZ);
+    cam.position.z = THREE.MathUtils.lerp(cam.position.z, targetZ, k);
+    cam.position.y = THREE.MathUtils.lerp(cam.position.y, shiftLeft && portrait ? 0.95 : 0.55, k);
+    cam.lookAt(shiftLeft && !portrait ? -0.95 : 0, shiftLeft && portrait ? 0.55 : 0.08, 0);
   });
 
   const pedR = isGroup ? 1.72 : isPair ? 1.38 : 0.92;
@@ -144,11 +158,13 @@ export function AvatarPreviewCanvas({
           : `w-full ${heightClass} rounded-2xl overflow-hidden bg-[radial-gradient(circle_at_50%_30%,#28194b_0%,#0c0a18_76%)] border border-violet-500/25`
       }
     >
-      <Canvas dpr={[1, 1.5]} camera={{ position: [0, 0.55, camZ], fov: 40 }}>
+      <Canvas dpr={[1, 1.75]} camera={{ position: [0, 0.55, camZ], fov: 40 }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
         <hemisphereLight args={['#fff2e0', '#352459', 0.95]} />
         <directionalLight position={[3.5, 6.5, 5]} intensity={1.35} />
         <pointLight position={[-4, 2.5, -2.5]} intensity={1.1} color="#ff6b9d" />
         <pointLight position={[4, 2.2, -3]} intensity={0.95} color="#5ec8ff" />
+        {/* Rim roxo atras: separa a silhueta do fundo escuro no celular */}
+        <directionalLight position={[0, 3.5, -5]} intensity={0.85} color="#a78bfa" />
 
         <StageGroup
           config={config}
@@ -159,11 +175,11 @@ export function AvatarPreviewCanvas({
           showGrid={fullStage}
         />
 
-        {interactive && (
+        {interactive && !shiftLeft && (
           <OrbitControls
             enablePan={false}
             enableZoom={false}
-            target={[shiftLeft ? -0.95 : 0, 0.08, 0]}
+            target={[0, 0.08, 0]}
             minPolarAngle={Math.PI / 2.7}
             maxPolarAngle={Math.PI / 1.92}
           />

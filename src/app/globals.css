@@ -6,9 +6,92 @@ html,
 body {
   background-color: #090914;
   color: #f4f4f5;
+  min-height: 100vh;
   min-height: 100dvh;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Tokens (conceito Open Props do Games-Repo): um roxo, um amarelo, um raio. */
+:root {
+  --bp-violet: #8b5cf6;
+  --bp-violet-deep: #6d28d9;
+  --bp-gold: #f59e0b;
+  --bp-panel: rgba(16, 16, 30, 0.88);
+  --bp-radius: 1rem;
+  --bp-touch: 44px;
+}
+
+button, a, [role='button'] { touch-action: manipulation; }
+/* iOS nao da zoom em input com fonte >= 16px */
+input, select, textarea { font-size: 16px; }
+@media (min-width: 640px) { input, select, textarea { font-size: inherit; } }
+
+/* Scrollbar de categorias/listas: visivel e grossa de proposito (decisao do Ginzu). */
+.game-scroll {
+  scrollbar-width: auto;
+  scrollbar-color: rgba(167, 139, 250, 0.8) rgba(255, 255, 255, 0.07);
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.game-scroll::-webkit-scrollbar { width: 14px; height: 12px; }
+.game-scroll::-webkit-scrollbar-track { background: rgba(255,255,255,0.06); border-radius: 999px; }
+.game-scroll::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.75);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Drawer do lobby: bottom-sheet no portrait, painel lateral no landscape/desktop.
+   Antes era top-16/bottom-20 fixo: em landscape baixo (360px) sobravam ~216px
+   de painel e tudo espremia; no portrait cobria o boneco inteiro. */
+.drawer-panel {
+  position: absolute;
+  z-index: 30;
+  animation: drawer-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes drawer-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (orientation: portrait) and (max-width: 767px) {
+  .drawer-panel {
+    left: max(0.5rem, env(safe-area-inset-left));
+    right: max(0.5rem, env(safe-area-inset-right));
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
+    height: min(56dvh, 560px);
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .drawer-panel {
+    top: calc(3.5rem + env(safe-area-inset-top));
+    bottom: max(0.5rem, env(safe-area-inset-bottom));
+    right: max(0.5rem, env(safe-area-inset-right));
+    width: min(46vw, 400px);
+  }
+}
+@media (min-width: 768px) and (min-height: 501px) {
+  .drawer-panel {
+    top: 4rem;
+    bottom: 5rem;
+    right: 0.75rem;
+    width: 410px;
+    max-width: calc(100vw - 1.5rem);
+  }
+}
+@media (orientation: landscape) and (min-height: 501px) and (max-width: 767px) {
+  .drawer-panel {
+    top: 4rem; bottom: 5rem; right: 0.75rem;
+    width: min(370px, calc(100vw - 1.5rem));
+  }
+}
+
+@keyframes bp-pop { 0% { transform: scale(0.92); } 55% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.bp-pop { animation: bp-pop 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-panel, .bp-pop { animation: none; }
 }
 
 /* Painel vidro estilo jogo arcade */

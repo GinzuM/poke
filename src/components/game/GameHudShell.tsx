@@ -66,7 +66,7 @@ export function GameHudShell({
   return (
     <div className="relative w-full h-full rounded-2xl overflow-hidden border border-violet-500/25 bg-[#090914] select-none">
       {/* HUD SUPERIOR */}
-      <div className="absolute top-2.5 inset-x-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
+      <div className="absolute inset-x-2 sm:inset-x-3 z-20 flex items-start justify-between gap-2 pointer-events-none" style={{ top: 'max(0.625rem, env(safe-area-inset-top))' }}>
         {/* Placar compacta esquerda */}
         <div className="flex flex-col gap-1 max-w-[38%]">
           {scores.slice(0, 6).map((s, idx) => (
@@ -148,7 +148,7 @@ export function GameHudShell({
 
       {/* Dica PC */}
       {(!touchOn || !showTouchControls) && !isSpectator && (
-        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-black/70 border border-white/10 text-[10px] text-zinc-300 pointer-events-none whitespace-nowrap">
+        <div className="absolute left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-1rem)] truncate px-3 py-1 rounded-full bg-black/70 border border-white/10 text-[10px] text-zinc-300 pointer-events-none" style={{ bottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
           {pcHint}
         </div>
       )}
