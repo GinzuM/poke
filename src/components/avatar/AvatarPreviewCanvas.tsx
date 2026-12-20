@@ -34,7 +34,7 @@ function StageGroup({
     // portrait (bottom-sheet embaixo) ele sobe, pra continuar inteiro
     // visivel acima da folha em vez de ficar atras dela.
     const lowLand = !portrait && size.height <= 500;
-    const targetX = shiftLeft && !portrait ? (lowLand ? -1.52 : -0.95) : 0;
+    const targetX = shiftLeft && !portrait && !lowLand ? -0.95 : 0;
     const targetY = -0.7 + (shiftLeft && portrait ? 0.62 : 0);
     const k = Math.min(1, delta * 7);
     groupRef.current.position.x = THREE.MathUtils.lerp(groupRef.current.position.x, targetX, k);
@@ -48,7 +48,15 @@ function StageGroup({
     const targetZ = Math.min(7.2, fitZ);
     cam.position.z = THREE.MathUtils.lerp(cam.position.z, targetZ, k);
     cam.position.y = THREE.MathUtils.lerp(cam.position.y, shiftLeft && portrait ? 0.95 : 0.55, k);
-    cam.lookAt(targetX, shiftLeft && portrait ? 0.55 : 0.08, 0);
+    // Rodada 4: no landscape baixo o painel ocupa os 64vw da direita e o
+    // boneco tem a coluna esquerda (36vw). Deslocar o GRUPO e olhar pra
+    // ele centralizava o boneco ATRAS do painel (coluna vazia nos prints).
+    // O certo e deslocar a CAMERA pra direita: o boneco (x=0) cai no
+    // centro da coluna esquerda, em ~18% da largura da tela.
+    const halfW = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * targetZ * aspect;
+    const camX = shiftLeft && lowLand ? halfW * 0.64 : targetX;
+    cam.position.x = THREE.MathUtils.lerp(cam.position.x, camX, k);
+    cam.lookAt(cam.position.x, shiftLeft && portrait ? 0.55 : 0.08, 0);
   });
 
   const pedR = isGroup ? 1.72 : isPair ? 1.38 : 0.92;

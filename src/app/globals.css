@@ -341,3 +341,8 @@ input, select, textarea { font-size: 16px; }
   .bp-modal-wrap { padding: 0; }
   .bp-modal { max-height: 100dvh; height: 100dvh; border-radius: 0; }
 }
+
+/* RODADA 4 corretiva: a scrollbar horizontal grossa das abas e overlay no
+   Chrome Android e sobrepunha os cards; reservar altura pra ela sempre. */
+.bp-tabbar-scroll { padding-bottom: 1.375rem !important; }
+.game-scroll { scroll-padding-top: 0.75rem; }

@@ -526,7 +526,7 @@ export default function HomePage() {
         </div>
       </footer>
 
-      <div className="bp-version">BuddyPoke v3 · 20/12</div>
+      <div className="bp-version">BuddyPoke v4 · 20/12</div>
 
       {/* MODAL DE SALAS / CRIAR PARTIDA */}
       {showLobbyBrowser && (
