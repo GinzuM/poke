@@ -113,10 +113,10 @@ export function LobbyBrowser({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
-      <div className="w-full max-w-2xl arcade-glass rounded-2xl overflow-hidden max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] flex flex-col">
+    <div className="bp-modal-wrap fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+      <div className="bp-modal w-full max-w-2xl arcade-glass rounded-2xl overflow-hidden max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] flex flex-col">
         {/* Header */}
-        <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+        <div className="bp-modal-head px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2">
             <Gamepad2 className="w-5 h-5 text-amber-400" />
             <div className="flex gap-1 p-1 rounded-xl bg-black/40">
@@ -153,7 +153,7 @@ export function LobbyBrowser({
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto thin-scroll p-4">
+        <div className="bp-modal-body game-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y p-4">
           {subTab === 'browse' ? (
             <div className="space-y-3">
               {/* Barra Codigo + Refresh */}

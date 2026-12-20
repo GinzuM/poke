@@ -163,9 +163,9 @@ export function DirectChatPanel({
   }
 
   return (
-    <div className="arcade-glass rounded-2xl flex flex-col h-full overflow-hidden">
+    <div className="arcade-glass rounded-2xl flex flex-col h-full min-h-0 overflow-hidden">
       {/* Header */}
-      <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+      <div className="bp-panel-head px-4 py-2.5 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
           <MessageCircle className="w-4 h-4 text-sky-400" />
           <span className="font-black text-sm uppercase tracking-wide">Mensagens</span>
@@ -182,7 +182,7 @@ export function DirectChatPanel({
       </div>
 
       {/* BARRA DE MULTIPLAS CONVERSAS 1v1 SIMULTANEAS */}
-      <div className="px-3 py-2 border-b border-white/10 bg-black/25 flex gap-1.5 overflow-x-auto thin-scroll shrink-0">
+      <div className="bp-peer-bar game-scroll px-3 py-2 border-b border-white/10 bg-black/25 flex gap-1.5 overflow-x-auto overscroll-x-contain shrink-0">
         {allThreads.length === 0 ? (
           <span className="text-[11px] text-zinc-500 py-1">
             Adicione amigos para abrir conversas 1v1.
@@ -245,7 +245,7 @@ export function DirectChatPanel({
       )}
 
       {/* Feed de mensagens */}
-      <div className="flex-1 overflow-y-auto thin-scroll p-3 space-y-2">
+      <div className="game-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y p-3 space-y-2">
         {!selectedPeer ? (
           <div className="text-xs text-zinc-500 text-center mt-8">
             Selecione um jogador na barra acima.
@@ -277,7 +277,7 @@ export function DirectChatPanel({
 
       {/* Input */}
       {selectedPeer && (
-        <form onSubmit={handleSend} className="p-2.5 border-t border-white/10 flex gap-2 shrink-0">
+        <form onSubmit={handleSend} className="bp-panel-foot p-2.5 border-t border-white/10 flex gap-2 shrink-0">
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}

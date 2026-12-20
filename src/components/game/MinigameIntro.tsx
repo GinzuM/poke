@@ -45,7 +45,7 @@ export function MinigameIntro({
   const controls = isTouch ? tutorial.mobileControls : tutorial.pcControls;
 
   return (
-    <div className="relative w-full h-[68dvh] min-h-[380px] rounded-2xl overflow-hidden border border-violet-500/40 bg-[#0b0918] select-none flex items-center justify-center">
+    <div className="bp-intro relative w-full rounded-2xl overflow-hidden border border-violet-500/40 bg-[#0b0918] select-none flex items-center justify-center">
       <style>{`
         @keyframes pp-intro-pop { 0% { transform: scale(2.4); opacity: 0; } 35% { transform: scale(1); opacity: 1; } 80% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(0.9); opacity: 0.85; } }
         @keyframes pp-intro-go { 0% { transform: scale(0.4) rotate(-6deg); opacity: 0; } 45% { transform: scale(1.25) rotate(2deg); opacity: 1; } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
@@ -66,23 +66,23 @@ export function MinigameIntro({
 
       {phase === 'tutorial' && (
         <div
-          className="relative z-10 flex flex-col items-center w-full h-full px-3 py-3 sm:px-5 sm:py-4"
+          className="bp-intro-pad relative z-10 flex flex-col items-center w-full h-full min-h-0 px-3 py-3 sm:px-5 sm:py-4"
           style={{ animation: 'pp-intro-rise 0.45s ease-out both' }}
         >
-          <h2 className="text-xl sm:text-3xl font-black tracking-tight text-white uppercase text-center leading-tight">
+          <h2 className="bp-intro-title shrink-0 text-xl sm:text-3xl font-black tracking-tight text-white uppercase text-center leading-tight">
             {tutorial.emoji} {tutorial.name}
           </h2>
-          <div className="text-[11px] sm:text-xs font-black uppercase tracking-[0.25em] text-violet-300">
+          <div className="bp-intro-sub shrink-0 text-[11px] sm:text-xs font-black uppercase tracking-[0.25em] text-violet-300">
             Olha os bots jogando
           </div>
 
           {/* Simulacao dos bots demonstrando a mecanica */}
-          <div className="flex-1 w-full min-h-0 mt-2 rounded-2xl overflow-hidden border border-violet-400/35 shadow-[0_18px_50px_rgba(76,29,149,0.55)]">
+          <div className="bp-intro-stage flex-1 w-full min-h-0 min-w-0 mt-2 rounded-2xl overflow-hidden border border-violet-400/35 shadow-[0_18px_50px_rgba(76,29,149,0.55)]">
             <BotSimulation minigameId={minigameId} />
           </div>
 
           {/* Controles do aparelho, linha curta */}
-          <div className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[12px] sm:text-sm font-bold text-white leading-snug">
+          <div className="bp-intro-controls shrink-0 mt-2.5 flex items-center justify-center gap-1.5 text-center text-[12px] sm:text-sm font-bold text-white leading-snug">
             {isTouch ? (
               <Smartphone className="w-4 h-4 shrink-0 text-amber-300" />
             ) : (
@@ -92,7 +92,7 @@ export function MinigameIntro({
           </div>
 
           {/* Barra dos 10 segundos */}
-          <div className="mt-2.5 w-full h-2 rounded-full bg-white/10 overflow-hidden">
+          <div className="bp-intro-progress shrink-0 mt-2.5 w-full h-2 rounded-full bg-white/10 overflow-hidden">
             <div
               className="h-full rounded-full bg-gradient-to-r from-violet-500 to-amber-400"
               style={{ animation: `pp-intro-progress ${TUTORIAL_MS}ms linear both` }}
@@ -108,7 +108,7 @@ export function MinigameIntro({
           </div>
           <div
             key={countdown}
-            className="text-[9rem] sm:text-[12rem] leading-none font-black text-white drop-shadow-[0_0_45px_rgba(139,92,246,0.9)]"
+            className="bp-countdown-num text-[9rem] sm:text-[12rem] leading-none font-black text-white drop-shadow-[0_0_45px_rgba(139,92,246,0.9)]"
             style={{ animation: `pp-intro-pop ${COUNTDOWN_STEP_MS}ms ease-out both` }}
           >
             {countdown}
@@ -118,7 +118,7 @@ export function MinigameIntro({
 
       {phase === 'go' && (
         <div
-          className="relative z-10 text-7xl sm:text-9xl font-black tracking-tight text-amber-300 drop-shadow-[0_0_50px_rgba(245,158,11,0.85)]"
+          className="bp-go-num relative z-10 text-7xl sm:text-9xl font-black tracking-tight text-amber-300 drop-shadow-[0_0_50px_rgba(245,158,11,0.85)]"
           style={{ animation: `pp-intro-go ${GO_MS}ms ease-out both` }}
         >
           GO!!!!

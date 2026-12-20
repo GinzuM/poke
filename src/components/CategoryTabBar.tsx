@@ -97,7 +97,7 @@ export function CategoryTabBar<T extends string>({
   };
 
   const arrowClass =
-    'absolute top-[26px] z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-zinc-900/90 text-white shadow-lg shadow-black/50 transition hover:bg-zinc-800 active:scale-95';
+    'bp-tab-arrow absolute top-[26px] z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-zinc-900/90 text-white shadow-lg shadow-black/50 transition hover:bg-zinc-800 active:scale-95';
 
   return (
     <div className="relative shrink-0" role="tablist" aria-label={ariaLabel}>
@@ -114,7 +114,7 @@ export function CategoryTabBar<T extends string>({
             e.stopPropagation();
           }
         }}
-        className="flex cursor-grab touch-pan-x gap-2 overflow-x-auto overscroll-x-contain px-3 pb-2.5 pt-3 active:cursor-grabbing [scrollbar-width:auto] [scrollbar-color:rgba(167,139,250,0.8)_rgba(255,255,255,0.07)] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-white/5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-400/80 [&::-webkit-scrollbar-thumb:hover]:bg-violet-300"
+        className="bp-tabbar-scroll flex cursor-grab touch-pan-x gap-2 overflow-x-auto overscroll-x-contain px-3 pb-2.5 pt-3 active:cursor-grabbing [scrollbar-width:auto] [scrollbar-color:rgba(167,139,250,0.8)_rgba(255,255,255,0.07)] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-white/5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-400/80 [&::-webkit-scrollbar-thumb:hover]:bg-violet-300"
       >
         {tabs.map((t) => (
           <button
@@ -127,7 +127,7 @@ export function CategoryTabBar<T extends string>({
             role="tab"
             aria-selected={value === t.id}
             onClick={() => onChange(t.id)}
-            className={`flex min-h-[46px] shrink-0 select-none items-center gap-1.5 rounded-2xl px-4 py-2.5 text-sm font-bold transition ${
+            className={`bp-tab flex min-h-[46px] shrink-0 select-none items-center gap-1.5 rounded-2xl px-4 py-2.5 text-sm font-bold transition ${
               value === t.id
                 ? activeClassName
                 : 'bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white'

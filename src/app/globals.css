@@ -63,12 +63,28 @@ input, select, textarea { font-size: 16px; }
     height: min(56dvh, 560px);
   }
 }
+/* Landscape baixo e o caso principal (celular deitado COM barra do
+   navegador: altura util ~320-420px). O painel usa a altura util
+   INTEIRA, por cima do header (z-30 > z-20): com top:3.5rem sobravam
+   ~240px em 320px de tela e header+abas+rodape comiam quase tudo,
+   restando uma fresta de lista que parecia cortada/sobreposta.
+   O painel tem cabecalho e botao de fechar proprios, entao cobrir os
+   botoes da direita do header nao perde nenhuma acao. */
 @media (orientation: landscape) and (max-height: 500px) {
   .drawer-panel {
-    top: calc(3.5rem + env(safe-area-inset-top));
-    bottom: max(0.5rem, env(safe-area-inset-bottom));
-    right: max(0.5rem, env(safe-area-inset-right));
-    width: min(46vw, 400px);
+    top: max(0.375rem, env(safe-area-inset-top));
+    bottom: max(0.375rem, env(safe-area-inset-bottom));
+    right: max(0.375rem, env(safe-area-inset-right));
+    width: min(47vw, 400px);
+  }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  .drawer-panel {
+    top: max(0.25rem, env(safe-area-inset-top));
+    bottom: max(0.25rem, env(safe-area-inset-bottom));
+    right: max(0.25rem, env(safe-area-inset-right));
+    /* Mais largo: cards em 2 colunas respiram e a lista rola menos. */
+    width: min(54vw, 430px);
   }
 }
 @media (min-width: 768px) and (min-height: 501px) {
@@ -154,4 +170,125 @@ input, select, textarea { font-size: 16px; }
 .thin-scroll::-webkit-scrollbar-thumb {
   background: rgba(139, 92, 246, 0.35);
   border-radius: 999px;
+}
+
+/* =====================================================================
+   MODO COMPACTO POR ALTURA (rodada 2 - feedback do Ginzu: "ta cortando
+   ainda... de lado fica apertado as coisas, no perfil ele ta cortando
+   uma parte ali tbm").
+
+   Caso principal: celular em landscape COM barra do navegador, altura
+   util ~320-420px. Fullscreen ajuda, mas nao pode ser requisito.
+   Portrait nao muda (altura > 480px sempre) e desktop alto tambem nao.
+
+   Convencao: os componentes marcam os pontos que encolhem com classes
+   bp-* (hooks sem estilo fora daqui) e este bloco aperta tudo quando a
+   altura e baixa. Alvos de toque ficam >= 40px.
+   ===================================================================== */
+
+/* Palco do tutorial: NUNCA maior que a area que o pai oferece.
+   Antes era h-[68dvh] min-h-[380px]: em 320-360px uteis o min-height
+   sozinho ja estourava a tela (mais o header do lobby por cima) e o
+   desenho/legenda/barra dos 10s cortavam embaixo. */
+.bp-intro {
+  height: min(68dvh, 100%);
+  min-height: min(380px, 100%);
+}
+
+@media (max-height: 480px) {
+  /* --- Barras superior/inferior da home e do lobby --- */
+  .bp-topbar {
+    padding-top: max(0.375rem, env(safe-area-inset-top)) !important;
+    padding-bottom: 0.375rem;
+  }
+  .bp-icon-btn { min-height: 40px; min-width: 40px; }
+  .bp-player-card { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+  .bp-dock {
+    padding-bottom: max(0.375rem, env(safe-area-inset-bottom)) !important;
+    /* Reserva o canto inferior direito: o botao flutuante de fullscreen
+       do navegador (overlay dele, nao nosso) mora ali e nao pode cobrir
+       o botao Jogar nem texto/saldo. */
+    padding-right: calc(4.5rem + env(safe-area-inset-right));
+  }
+  .bp-dock-btn, .bp-play-btn { height: 2.75rem; } /* 56px -> 44px */
+
+  /* --- Paineis (loja/editor/amigos/chat): cabecalho, abas e rodape
+         magros para a lista (que rola por dentro) ganhar altura --- */
+  .bp-panel-head { padding: 0.375rem 0.75rem; }
+  .bp-panel-foot {
+    padding: 0.5rem 0.75rem;
+    /* Idem dock: nada de texto/saldo/botao Comprar sob o overlay de
+       fullscreen do navegador no canto inferior direito. */
+    padding-right: 4.25rem;
+  }
+  .bp-tabbar-scroll { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+  .bp-tab { min-height: 40px; padding: 0.375rem 0.75rem; font-size: 0.8125rem; }
+  .bp-tab-arrow { top: 20px; height: 2rem; width: 2rem; }
+  .bp-item-card { min-height: 5.5rem; } /* 112/104px -> 88px */
+  .bp-shop-banner { padding: 0.625rem 0.75rem; }
+  .bp-peer-bar { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+
+  /* --- Modais (perfil, salas, bonk, DM): cabem na altura util e o
+         corpo rola por dentro ate o fim --- */
+  .bp-modal-wrap { padding: 0.375rem; }
+  .bp-modal { max-height: calc(100dvh - 0.75rem); }
+  .bp-modal-head { padding: 0.5rem 1rem; }
+  .bp-modal-body { padding: 0.75rem; padding-bottom: 2.25rem; }
+  .bp-profile-avatar { height: 7.5rem; } /* h-48/h-56 -> 120px */
+  .bp-bonk-list { max-height: 36dvh; }
+
+  /* --- Tutorial / contagem: palco inteiro na altura util, titulo e
+         legenda compactos em fluxo (canvas encolhe, nao corta) --- */
+  .bp-intro {
+    height: 100%;
+    /* Piso so como rede de seguranca se o pai nao tiver altura
+       definida; nunca acima do que sobra depois do header. */
+    min-height: min(15rem, calc(100dvh - 4.75rem));
+    max-height: calc(100dvh - 4.25rem);
+  }
+  .bp-intro-pad { padding: 0.5rem 0.75rem; }
+  .bp-intro-title { font-size: 1.125rem; line-height: 1.15; }
+  .bp-intro-sub { font-size: 0.625rem; }
+  .bp-intro-stage { margin-top: 0.375rem; }
+  .bp-intro-controls { margin-top: 0.375rem; font-size: 0.6875rem; }
+  .bp-intro-progress { margin-top: 0.375rem; height: 0.375rem; }
+  .bp-countdown-num { font-size: 6rem; }
+  .bp-go-num { font-size: 4.5rem; }
+
+  /* --- HUD do minigame: placar/banner magros, sem comer o palco --- */
+  .bp-hud-top { top: max(0.375rem, env(safe-area-inset-top)) !important; }
+  .bp-hud-score { padding: 0.125rem 0.5rem; font-size: 0.625rem; }
+  .bp-hud-pill { padding: 0.125rem 0.625rem; font-size: 0.6875rem; }
+  .bp-hud-spectator { top: 2.75rem; }
+
+  /* --- Lobby: area central, placar/podio, chat e bandeja de emotes --- */
+  .bp-stage-wrap { padding-left: 0.5rem; padding-right: 0.5rem; padding-bottom: 0.5rem; }
+  .bp-results { padding: 0.75rem; }
+  .bp-result-row { padding: 0.5rem 0.75rem; }
+  .bp-lobby-chat {
+    height: min(16rem, calc(100dvh - 7.5rem));
+    width: min(20rem, calc(100vw - 2rem));
+  }
+  .bp-emote-tray { bottom: 0.5rem; right: 4.75rem; } /* fora do overlay do navegador */
+  .bp-emote-panel { max-height: min(62dvh, calc(100dvh - 8.5rem)); }
+  .bp-emote-list { max-height: 28dvh; }
+  .bp-chat-btn { bottom: 0.5rem; left: 0.5rem; }
+
+  /* --- Login --- */
+  .bp-login-card {
+    max-height: calc(100dvh - 0.75rem);
+    padding: 1rem;
+  }
+  .bp-login-card > * + * { margin-top: 0.625rem !important; }
+}
+
+@media (max-height: 380px) {
+  /* Telas bem baixas (ex.: 740x320 com barra): aperta mais um pouco,
+     sem descer de 40px nos alvos de toque principais. */
+  .bp-profile-avatar { height: 6rem; }
+  .bp-intro-title { font-size: 1rem; }
+  .bp-countdown-num { font-size: 4.75rem; }
+  .bp-go-num { font-size: 3.5rem; }
+  .bp-item-card { min-height: 5rem; }
+  .bp-modal-body { padding-bottom: 1.75rem; }
 }

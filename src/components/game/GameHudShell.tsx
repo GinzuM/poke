@@ -66,13 +66,13 @@ export function GameHudShell({
   return (
     <div className="relative w-full h-full rounded-2xl overflow-hidden border border-violet-500/25 bg-[#090914] select-none">
       {/* HUD SUPERIOR */}
-      <div className="absolute inset-x-2 sm:inset-x-3 z-20 flex items-start justify-between gap-2 pointer-events-none" style={{ top: 'max(0.625rem, env(safe-area-inset-top))' }}>
+      <div className="bp-hud-top absolute inset-x-2 sm:inset-x-3 z-20 flex items-start justify-between gap-2 pointer-events-none" style={{ top: 'max(0.625rem, env(safe-area-inset-top))' }}>
         {/* Placar compacta esquerda */}
         <div className="flex flex-col gap-1 max-w-[38%]">
           {scores.slice(0, 6).map((s, idx) => (
             <div
               key={s.userId}
-              className={`px-2.5 py-0.5 rounded-full bg-black/75 border text-[10px] sm:text-[11px] font-black flex items-center justify-between gap-2 ${
+              className={`bp-hud-score px-2.5 py-0.5 rounded-full bg-black/75 border text-[10px] sm:text-[11px] font-black flex items-center justify-between gap-2 ${
                 s.eliminated
                   ? 'border-white/5 opacity-45 line-through'
                   : s.highlight
@@ -92,14 +92,14 @@ export function GameHudShell({
 
         {/* Cronometro + Banner central */}
         <div className="flex flex-col items-center gap-1.5">
-          <div className="px-3.5 py-1 rounded-full bg-black/80 border border-red-400/50 text-xs sm:text-sm font-black text-white flex items-center gap-1.5 shadow-lg">
+          <div className="bp-hud-pill px-3.5 py-1 rounded-full bg-black/80 border border-red-400/50 text-xs sm:text-sm font-black text-white flex items-center gap-1.5 shadow-lg">
             <Timer className="w-3.5 h-3.5 text-red-400" />
             {Math.max(0, Math.ceil(timeLeft))}s
           </div>
 
           {bannerText && (
             <div
-              className={`px-3.5 py-1 rounded-full border text-xs sm:text-sm font-black uppercase tracking-wide shadow-xl text-center ${BANNER_COLORS[bannerTone]}`}
+              className={`bp-hud-pill px-3.5 py-1 rounded-full border text-xs sm:text-sm font-black uppercase tracking-wide shadow-xl text-center ${BANNER_COLORS[bannerTone]}`}
             >
               {bannerText}
             </div>
@@ -134,7 +134,7 @@ export function GameHudShell({
       </div>
 
       {isSpectator && (
-        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-[11px] font-bold text-amber-200 pointer-events-none">
+        <div className="bp-hud-spectator absolute top-14 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1 rounded-full bg-amber-950/90 border border-amber-400/60 text-[11px] font-bold text-amber-200 pointer-events-none">
           Assistindo — entra na próxima escolha de jogo
         </div>
       )}
@@ -148,7 +148,7 @@ export function GameHudShell({
 
       {/* Dica PC */}
       {(!touchOn || !showTouchControls) && !isSpectator && (
-        <div className="absolute left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-1rem)] truncate px-3 py-1 rounded-full bg-black/70 border border-white/10 text-[10px] text-zinc-300 pointer-events-none" style={{ bottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
+        <div className="absolute left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-10rem)] truncate px-3 py-1 rounded-full bg-black/70 border border-white/10 text-[10px] text-zinc-300 pointer-events-none" style={{ bottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
           {pcHint}
         </div>
       )}

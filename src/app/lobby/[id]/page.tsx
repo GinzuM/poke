@@ -427,13 +427,13 @@ export default function LobbyPage() {
     <main className="relative h-[100dvh] w-screen overflow-hidden bg-[#090914] flex flex-col select-none">
       {/* TOP BAR ARCADE (ZERO SOBREPOSICAO) */}
       <header
-        className="relative z-20 px-3 py-2 flex items-center justify-between gap-2 shrink-0"
+        className="bp-topbar relative z-20 px-3 py-2 flex items-center justify-between gap-2 shrink-0"
         style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}
       >
         <div className="flex items-center gap-2 min-w-0">
           <button
             onClick={handleLeave}
-            className="arcade-glass min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-zinc-200 hover:border-red-400/50 shrink-0"
+            className="bp-icon-btn arcade-glass min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-zinc-200 hover:border-red-400/50 shrink-0"
             title="Sair"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -468,7 +468,7 @@ export default function LobbyPage() {
           {lobby.status === 'waiting' && isHost && (
             <button
               onClick={() => rpcAction('start_next_round')}
-              className="px-4 min-h-[44px] rounded-xl arcade-btn-emerald text-xs font-black uppercase tracking-wider flex items-center gap-1.5"
+              className="bp-icon-btn px-4 min-h-[44px] rounded-xl arcade-btn-emerald text-xs font-black uppercase tracking-wider flex items-center gap-1.5"
             >
               <Play className="w-3.5 h-3.5 fill-current" /> Iniciar
             </button>
@@ -488,7 +488,7 @@ export default function LobbyPage() {
       )}
 
       {/* AREA CENTRAL (PREENCHE A TELA INTEIRA) */}
-      <div className="relative flex-1 min-h-0 px-3 pb-3">
+      <div className="bp-stage-wrap relative flex-1 min-h-0 px-3 pb-3">
         {/* 1. PALCO 3D DE ESPERA (CLIQUE DIRETO NO BONECO OU NAMETAG) */}
         {lobby.status === 'waiting' && (
           <div className="relative w-full h-full rounded-2xl overflow-hidden border border-violet-500/20 bg-[radial-gradient(circle_at_50%_35%,#1d1742_0%,#090914_75%)]">
@@ -581,9 +581,9 @@ export default function LobbyPage() {
             </div>
 
             {/* Bandeja de Emotes (Grupo 2+ e Solo) no canto inferior direito */}
-            <div className="absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2">
+            <div className="bp-emote-tray absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2">
               {emotesOpen && (
-                <div className="arcade-glass rounded-2xl p-2.5 w-[min(18rem,calc(100vw-1.5rem))] sm:w-72 max-h-[62dvh] overflow-y-auto game-scroll border border-violet-400/40 space-y-2">
+                <div className="bp-emote-panel arcade-glass rounded-2xl p-2.5 w-[min(18rem,calc(100vw-1.5rem))] sm:w-72 max-h-[62dvh] overflow-y-auto game-scroll border border-violet-400/40 space-y-2">
                   <div className="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-black/45 text-[11px] font-black">
                     <button
                       type="button"
@@ -605,7 +605,7 @@ export default function LobbyPage() {
                     </button>
                   </div>
 
-                  <div className="max-h-44 overflow-y-auto thin-scroll grid grid-cols-2 gap-1.5 pr-0.5">
+                  <div className="bp-emote-list game-scroll max-h-44 overflow-y-auto grid grid-cols-2 gap-1.5 pr-0.5">
                     {(emoteTab === 'group' ? unlockedGroupEmotes : unlockedEmotes).map((em) => (
                       <button
                         key={em.id}
@@ -685,7 +685,7 @@ export default function LobbyPage() {
 
         {/* 4. PLACAR PARCIAL */}
         {lobby.status === 'round_results' && (
-          <div className="arcade-glass rounded-2xl p-4 h-full flex flex-col justify-between overflow-y-auto thin-scroll">
+          <div className="bp-results game-scroll arcade-glass rounded-2xl p-4 h-full min-h-0 flex flex-col justify-between overflow-y-auto overscroll-contain touch-pan-y">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-lg font-black">Placar — Rodada {lobby.current_round}</h2>
@@ -711,7 +711,7 @@ export default function LobbyPage() {
                   <button
                     key={p.user_id}
                     onClick={() => p.profile && setInspectProfile(p.profile)}
-                    className="w-full flex items-center justify-between p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10"
+                    className="bp-result-row w-full flex items-center justify-between p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10"
                   >
                     <div className="flex items-center gap-3">
                       <span className="font-black text-amber-400 w-6">#{idx + 1}</span>
@@ -729,7 +729,7 @@ export default function LobbyPage() {
 
         {/* 5. PODIO FINAL */}
         {lobby.status === 'podium' && (
-          <div className="arcade-glass rounded-2xl p-4 h-full flex flex-col justify-between border-amber-400/50 overflow-y-auto thin-scroll">
+          <div className="bp-results game-scroll arcade-glass rounded-2xl p-4 h-full min-h-0 flex flex-col justify-between border-amber-400/50 overflow-y-auto overscroll-contain touch-pan-y">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-xl font-black flex items-center gap-2 text-amber-300">
@@ -753,7 +753,7 @@ export default function LobbyPage() {
               {(lobby.last_match_summary || []).map((row) => (
                 <div
                   key={row.user_id}
-                  className={`flex items-center justify-between p-3 rounded-xl border ${
+                  className={`bp-result-row flex items-center justify-between p-3 rounded-xl border ${
                     row.rank <= 3
                       ? 'bg-amber-500/15 border-amber-400/45'
                       : 'bg-white/5 border-white/10'
@@ -786,7 +786,7 @@ export default function LobbyPage() {
 
         {/* BOTAO + DRAWER RETRATIL DO CHAT EFEMERO DO LOBBY */}
         {lobby.status !== 'playing' && (
-          <div className="absolute bottom-5 left-5 z-30">
+          <div className="bp-chat-btn absolute bottom-5 left-5 z-30">
             {!chatOpen ? (
               <button
                 onClick={() => setChatOpen(true)}
@@ -801,7 +801,7 @@ export default function LobbyPage() {
                 )}
               </button>
             ) : (
-              <div className="arcade-glass w-72 sm:w-80 h-64 rounded-2xl flex flex-col overflow-hidden">
+              <div className="bp-lobby-chat arcade-glass w-72 sm:w-80 h-64 rounded-2xl flex flex-col overflow-hidden">
                 <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between text-[11px]">
                   <span className="font-black uppercase text-violet-300">Chat da Sala</span>
                   <div className="flex items-center gap-2">
@@ -815,7 +815,7 @@ export default function LobbyPage() {
                   </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto thin-scroll p-2.5 space-y-1.5">
+                <div className="game-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y p-2.5 space-y-1.5">
                   {messages.length === 0 ? (
                     <p className="text-[11px] text-zinc-500 text-center mt-6">
                       Sem mensagens ainda.
@@ -864,8 +864,8 @@ export default function LobbyPage() {
 
       {/* OVERLAY DE POKE 3D */}
             {bonkSelectOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="arcade-glass rounded-2xl w-full max-w-xs border border-amber-400/50 p-4 space-y-3">
+        <div className="bp-modal-wrap fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="bp-modal game-scroll arcade-glass rounded-2xl w-full max-w-xs max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain border border-amber-400/50 p-4 space-y-3">
             <div className="text-center space-y-1">
               <div className="text-base font-black">🔨 Bonk Coletivo!</div>
               <p className="text-[11px] text-zinc-400">
@@ -873,7 +873,7 @@ export default function LobbyPage() {
               </p>
             </div>
 
-            <div className="space-y-1.5 max-h-56 overflow-y-auto thin-scroll">
+            <div className="bp-bonk-list game-scroll space-y-1.5 max-h-56 overflow-y-auto pr-1">
               {participants
                 .filter((p) => p.user_id !== me.id && p.profile)
                 .map((p) => {
@@ -996,10 +996,10 @@ export default function LobbyPage() {
 
       {/* MODAL RAPIDO DE DM DENTRO DO LOBBY */}
       {dmTarget && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div className="bp-modal-wrap fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
           <form
             onSubmit={handleSendPrivateMsg}
-            className="w-full max-w-xs arcade-glass rounded-2xl p-4 space-y-3"
+            className="bp-modal game-scroll w-full max-w-xs max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain arcade-glass rounded-2xl p-4 space-y-3"
           >
             <div className="font-black text-sm">Privado para {dmTarget.username}</div>
             <textarea

@@ -147,7 +147,7 @@ export function ShopPanel({
         key={item.id}
         type="button"
         onClick={() => onPreviewItem(isPreviewing ? null : item)}
-        className={`relative flex min-h-[112px] flex-col items-center gap-1 rounded-2xl border p-2.5 text-center transition active:scale-[0.98] ${
+        className={`bp-item-card relative flex min-h-[112px] flex-col items-center gap-1 rounded-2xl border p-2.5 text-center transition active:scale-[0.98] ${
           isPreviewing
             ? 'border-amber-300 bg-gradient-to-b from-amber-500/30 to-amber-900/30 ring-1 ring-amber-300/70'
             : owned
@@ -221,7 +221,7 @@ export function ShopPanel({
 
   return (
     <div className="arcade-glass flex h-full min-h-0 flex-col overflow-hidden rounded-2xl">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
+      <div className="bp-panel-head flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
         <div className="flex items-center gap-2 text-sm font-black uppercase tracking-wide">
           <ShoppingBag className="h-4 w-4 text-amber-400" />
           Loja
@@ -253,12 +253,12 @@ export function ShopPanel({
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y [scrollbar-width:auto] [scrollbar-color:rgba(167,139,250,0.75)_rgba(255,255,255,0.06)] [&::-webkit-scrollbar]:w-3.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-white/5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-violet-400/70 [&::-webkit-scrollbar-thumb:hover]:bg-violet-300/90 space-y-4 scroll-smooth p-3 pr-2">
+      <div className="game-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y space-y-4 scroll-smooth p-3 pr-2">
         {filter === 'all' && (
           <button
             type="button"
             onClick={() => setFilter('emotes')}
-            className="w-full rounded-2xl border border-amber-400/40 bg-gradient-to-r from-amber-500/25 via-fuchsia-500/20 to-violet-600/25 p-3 text-left transition hover:border-amber-300"
+            className="bp-shop-banner w-full rounded-2xl border border-amber-400/40 bg-gradient-to-r from-amber-500/25 via-fuchsia-500/20 to-violet-600/25 p-3 text-left transition hover:border-amber-300"
           >
             <span className="text-sm font-black text-white">
               🎭 Emotes do BuddyPoke
@@ -302,7 +302,7 @@ export function ShopPanel({
         )}
       </div>
 
-      <div className="shrink-0 space-y-2 border-t border-white/10 bg-black/25 p-3">
+      <div className="bp-panel-foot shrink-0 space-y-2 border-t border-white/10 bg-[#10101e] p-3">
         {previewItem &&
           previewColorCategory &&
           previewColorId &&
@@ -362,13 +362,13 @@ export function ShopPanel({
               <button
                 type="button"
                 onClick={() => onPreviewItem(null)}
-                className="rounded-xl bg-white/10 p-2 text-zinc-300 hover:bg-white/20"
+                className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl bg-white/10 p-2 text-zinc-300 hover:bg-white/20"
                 title="Limpar provador"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
               {previewItem.is_default || ownedIds.has(previewItem.id) ? (
-                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/20 px-3 py-2 text-xs font-black text-emerald-300">
+                <div className="flex min-h-[40px] items-center rounded-xl border border-emerald-500/40 bg-emerald-500/20 px-3 py-2 text-xs font-black text-emerald-300">
                   Desbloqueado ✓
                 </div>
               ) : (
@@ -376,7 +376,7 @@ export function ShopPanel({
                   type="button"
                   disabled={coins < previewItem.price_coins || buyingId === previewItem.id}
                   onClick={() => handleBuy(previewItem)}
-                  className="arcade-btn-gold flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-black disabled:opacity-40"
+                  className="arcade-btn-gold flex min-h-[40px] items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-black disabled:opacity-40"
                 >
                   <Coins className="h-3.5 w-3.5" />
                   {buyingId === previewItem.id
@@ -389,8 +389,8 @@ export function ShopPanel({
             </div>
           </div>
         ) : (
-          <p className="text-center text-[11px] text-zinc-400">
-            Toque em qualquer item para testar no 3D antes de comprar. 🪙 Saldo: {coins}
+          <p className="text-center text-[11px] leading-snug text-zinc-400">
+            🪙 Saldo: {coins} · Toque em qualquer item para testar no 3D antes de comprar.
           </p>
         )}
       </div>

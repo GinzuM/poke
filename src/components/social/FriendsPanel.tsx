@@ -81,8 +81,8 @@ export function FriendsPanel({
   }
 
   return (
-    <div className="arcade-glass rounded-2xl flex flex-col h-full overflow-hidden">
-      <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between shrink-0">
+    <div className="arcade-glass rounded-2xl flex flex-col h-full min-h-0 overflow-hidden">
+      <div className="bp-panel-head px-4 py-3 border-b border-white/10 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 font-black text-sm uppercase tracking-wide">
           <Users className="w-4 h-4 text-emerald-400" />
           Amigos ({accepted.length})
@@ -112,7 +112,7 @@ export function FriendsPanel({
 
       {statusMsg && <p className="px-3 text-[11px] text-violet-300 font-semibold">{statusMsg}</p>}
 
-      <div className="flex-1 overflow-y-auto thin-scroll p-3 pt-1 space-y-2.5">
+      <div className="game-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y p-3 pt-1 space-y-2.5">
         {results.length > 0 && (
           <div className="rounded-xl bg-white/5 border border-white/10 p-2.5 space-y-1.5">
             <div className="text-[10px] uppercase font-black text-zinc-400">Busca</div>

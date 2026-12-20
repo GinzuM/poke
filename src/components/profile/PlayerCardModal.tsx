@@ -134,15 +134,15 @@ export function PlayerCardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3"
+      className="bp-modal-wrap fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl arcade-glass rounded-3xl overflow-hidden max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] flex flex-col border border-violet-400/30 shadow-2xl"
+        className="bp-modal w-full max-w-2xl arcade-glass rounded-3xl overflow-hidden max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] flex flex-col border border-violet-400/30 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* TOPO DO CARTAO */}
-        <div className="px-5 py-3.5 bg-gradient-to-r from-violet-950/75 via-indigo-950/60 to-transparent border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+        <div className="bp-modal-head px-5 py-3.5 bg-gradient-to-r from-violet-950/75 via-indigo-950/60 to-transparent border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0 flex-1">
             {editingNick && canEditNick ? (
               <form onSubmit={handleSaveNick} className="flex items-center gap-2 flex-wrap">
@@ -206,19 +206,19 @@ export function PlayerCardModal({
 
           <button
             onClick={onClose}
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-zinc-200 shrink-0"
+            className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-zinc-200 shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* CORPO DO CARTAO */}
-        <div className="p-4 sm:p-5 overflow-y-auto thin-scroll grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+        <div className="bp-modal-body game-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
           {/* Coluna Esquerda: Avatar 3D + Resumo */}
           <div className="md:col-span-5 flex flex-col gap-3">
             <AvatarPreviewCanvas
               config={profile.avatar_config}
-              heightClass="h-48 sm:h-56"
+              heightClass="bp-profile-avatar h-48 sm:h-56"
             />
 
             <div className="grid grid-cols-2 gap-2">
@@ -287,7 +287,7 @@ export function PlayerCardModal({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 max-h-64 sm:max-h-72 overflow-y-auto thin-scroll pr-1">
+            <div className="grid grid-cols-2 gap-2">
               {sortedGames.map((mg, idx) => {
                 const st = statByGame.get(mg.id);
                 const xp = st?.xp ?? 0;

@@ -18,16 +18,20 @@ export const BODY = {
   armRestZ: 0.3,
 };
 
+// Cel shading de verdade (licao do sloemo01/diorama do Games-Repo: toon com
+// paleta e contorno): so 3 degraus bem separados. Antes eram 4 degraus
+// lavados (108..255) e o boneco parecia sombreado suave; agora o lado da
+// sombra cai numa banda escura legivel e o lado da luz estoura no branco,
+// que e o que se percebe num print de celular.
 let sharedGradientMap: THREE.DataTexture | null = null;
 function getGradientMap(): THREE.DataTexture {
   if (sharedGradientMap) return sharedGradientMap;
   const data = new Uint8Array([
-    108, 108, 108, 255,
-    168, 168, 168, 255,
-    220, 220, 220, 255,
+    88, 88, 88, 255,
+    165, 165, 165, 255,
     255, 255, 255, 255,
   ]);
-  const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
+  const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
   tex.minFilter = THREE.NearestFilter;
   tex.magFilter = THREE.NearestFilter;
   tex.needsUpdate = true;
@@ -36,7 +40,7 @@ function getGradientMap(): THREE.DataTexture {
 }
 
 const sharedOutlineMat = new THREE.MeshBasicMaterial({
-  color: 0x22122e,
+  color: 0x180a22,
   side: THREE.BackSide,
 });
 
@@ -119,9 +123,14 @@ function applyDye(groups: THREE.Group[], dyeId: string, skip: THREE.Material[]) 
   });
 }
 
+// Contorno por casca invertida (backface escalada). O `grow` que cada
+// builder pede e amplificado aqui num lugar so: a linha fica ~55% mais
+// grossa em tudo (cabeca, roupa, cabelo, sapato) sem precisar retocar
+// centenas de chamadas nem criar draw call novo -- e o mesmo mesh filho.
 function outlined(mesh: THREE.Mesh, grow = 1.045): THREE.Mesh {
+  const g = Math.min(1.09, 1 + (grow - 1) * 1.55);
   const o = new THREE.Mesh(mesh.geometry, sharedOutlineMat);
-  o.scale.set(grow, grow, grow);
+  o.scale.set(g, g, g);
   mesh.add(o);
   return mesh;
 }
@@ -265,6 +274,23 @@ interface HairShellParams {
   asym?: number;
   radiusScale?: number;
   rim?: number;
+  shine?: boolean;
+}
+
+// Materiais de brilho do cabelo cacheados por cor: rebuild de cabelo (troca
+// de cor) nao vaza material novo a cada vez.
+const hairShineMatCache = new Map<string, THREE.MeshBasicMaterial>();
+function hairShineMat(base: THREE.Color, opacity: number): THREE.MeshBasicMaterial {
+  const c = base.clone().lerp(new THREE.Color(0xffffff), 0.45);
+  const key = `${c.getHexString()}-${opacity}`;
+  let m = hairShineMatCache.get(key);
+  if (!m) {
+    // DoubleSide: a malha da casca tem winding invertido (o hairMat tambem
+    // e DoubleSide); com FrontSide a mecha seria culled vista de fora.
+    m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+    hairShineMatCache.set(key, m);
+  }
+  return m;
 }
 
 function hairShell(params: HairShellParams, mat: THREE.Material): THREE.Group {
@@ -280,7 +306,8 @@ function hairShell(params: HairShellParams, mat: THREE.Material): THREE.Group {
     scallop: 0,
     asym: 0,
     radiusScale: 1.048,
-    rim: 0.032,
+    rim: 0.045,
+    shine: true,
     ...params,
   };
 
@@ -357,6 +384,10 @@ function hairShell(params: HairShellParams, mat: THREE.Material): THREE.Group {
   const g = new THREE.Group();
   const shell = new THREE.Mesh(geo, mat);
   shell.castShadow = true;
+  // O cabelo era a maior massa do boneco SEM contorno: a casca invertida
+  // escalada a partir do centro da cabeca desenha a silhueta escura dele
+  // igual ao resto do corpo (1 draw call a mais por boneco).
+  outlined(shell, 1.02);
   g.add(shell);
 
   if (p.rim > 0 && edgePts.length >= 3) {
@@ -364,6 +395,47 @@ function hairShell(params: HairShellParams, mat: THREE.Material): THREE.Group {
     const rim = new THREE.Mesh(new THREE.TubeGeometry(curve, 128, p.rim, 7, true), mat);
     rim.castShadow = true;
     g.add(rim);
+  }
+
+  // Mechas de brilho pintadas (faixa cel afunilada colada na casca, sem
+  // flutuar): e o que separa "capacete fosco" de cabelo com volume. A cor
+  // sai da cor atual do cabelo clareada, entao acompanha a cor global.
+  const baseColor = (mat as THREE.MeshToonMaterial).color;
+  if (p.shine && baseColor) {
+    const streaks: [number, number, number, number, number][] = [
+      // phiIni, phiFim, thetaCentro, meiaLargura, opacidade
+      [-1.08, -0.32, 0.64, 0.24, 0.5],
+      [0.28, 0.78, 0.54, 0.12, 0.32],
+    ];
+    streaks.forEach(([phi0, phi1, thetaC, halfW, opacity]) => {
+      const cols = 14;
+      const rowsS = 6;
+      const sPos: number[] = [];
+      const sIdx: number[] = [];
+      for (let i = 0; i <= cols; i++) {
+        const u = i / cols;
+        const phi = phi0 + (phi1 - phi0) * u;
+        const taper = Math.pow(Math.sin(u * Math.PI), 0.7);
+        for (let j = 0; j <= rowsS; j++) {
+          const v = (j / rowsS) * 2 - 1;
+          const pt = spherePoint(thetaC + v * halfW * taper, phi);
+          sPos.push(pt[0] * 1.018, pt[1] * 1.018, pt[2] * 1.018);
+        }
+      }
+      for (let a = 0; a < cols; a++) {
+        for (let b = 0; b < rowsS; b++) {
+          const q0 = a * (rowsS + 1) + b;
+          const q1 = q0 + rowsS + 1;
+          sIdx.push(q0, q1, q0 + 1, q1, q1 + 1, q0 + 1);
+        }
+      }
+      const sGeo = new THREE.BufferGeometry();
+      sGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+      sGeo.setIndex(sIdx);
+      sGeo.computeVertexNormals();
+      const streak = new THREE.Mesh(sGeo, hairShineMat(baseColor, opacity));
+      g.add(streak);
+    });
   }
   return g;
 }
@@ -455,7 +527,7 @@ const HAIR_BUILDERS: Record<string, (ctx: HairCtx) => void> = {
     ctx.group.add(hairVolume(ctx.hairMat, { r: 0.815, y: 0, wedge: 0.82, thetaLen: 2.28, sy: 1.0 }));
     ctx.group.add(
       hairShell(
-        { front: 1.04, side: 1.6, back: 1.7, dropSide: 0.55, dropBack: 0.58, faceOpen: 0.85, flare: 0.93, scallop: 0.02, rim: 0.04 },
+        { front: 1.04, side: 1.6, back: 1.7, dropSide: 0.55, dropBack: 0.58, faceOpen: 0.85, flare: 0.93, scallop: 0.02, rim: 0.052 },
         ctx.hairMat
       )
     );
@@ -492,7 +564,7 @@ const HAIR_BUILDERS: Record<string, (ctx: HairCtx) => void> = {
     ctx.group.add(hairVolume(ctx.hairMat, { r: 0.82, y: -0.12, wedge: 0.92, thetaLen: 2.32, sy: 1.42 }));
     ctx.group.add(
       hairShell(
-        { front: 1.02, side: 1.58, back: 1.72, dropSide: 1.12, dropBack: 1.3, faceOpen: 0.95, flare: 1.0, scallop: 0.025, rim: 0.04 },
+        { front: 1.02, side: 1.58, back: 1.72, dropSide: 1.12, dropBack: 1.3, faceOpen: 0.95, flare: 1.0, scallop: 0.025, rim: 0.052 },
         ctx.hairMat
       )
     );
@@ -504,7 +576,7 @@ const HAIR_BUILDERS: Record<string, (ctx: HairCtx) => void> = {
     ctx.group.add(hairVolume(ctx.hairMat, { r: 0.82, y: -0.05, wedge: 0.88, thetaLen: 2.3, sy: 1.18 }));
     ctx.group.add(
       hairShell(
-        { front: 1.06, side: 1.6, back: 1.72, dropSide: 0.78, dropBack: 0.9, faceOpen: 0.9, flare: 1.04, scallop: 0.04, rim: 0.04 },
+        { front: 1.06, side: 1.6, back: 1.72, dropSide: 0.78, dropBack: 0.9, faceOpen: 0.9, flare: 1.04, scallop: 0.04, rim: 0.052 },
         ctx.hairMat
       )
     );
@@ -581,7 +653,7 @@ const HAIR_BUILDERS: Record<string, (ctx: HairCtx) => void> = {
     fringe.rotation.z = 1.05;
   },
   hair_buzz(ctx) {
-    ctx.group.add(hairShell({ front: 1.14, side: 1.46, back: 1.66, radiusScale: 1.018, rim: 0.018 }, shadeOf(ctx.hairMat, 0.72)));
+    ctx.group.add(hairShell({ front: 1.14, side: 1.46, back: 1.66, radiusScale: 1.018, rim: 0.018, shine: false }, shadeOf(ctx.hairMat, 0.72)));
   },
   hair_cap(ctx) {
     const capMat = toon(0xff6b7a, true);
@@ -826,13 +898,13 @@ interface TopCtx {
 function garmentTorso(ctx: TopCtx, color: number, hemColor?: number) {
   const t = capsule(ctx.torso, BODY.torsoR, 0.3, toon(color), 0, BODY.torsoY, 0, 1.04);
   t.scale.set(1, 1, 0.84);
-  const hem = ring(ctx.torso, 0.5, 0.044, toon(hemColor ?? color), 0, 0.76, 0, 1.04);
+  const hem = ring(ctx.torso, 0.5, 0.058, toon(hemColor ?? color), 0, 0.76, 0, 1.04);
   hem.scale.set(1, 0.84, 1);
   return t;
 }
 
 function garmentCollar(ctx: TopCtx, color: number) {
-  const c = ring(ctx.torso, 0.24, 0.058, toon(color), 0, BODY.collarY, 0.02, 1.05);
+  const c = ring(ctx.torso, 0.25, 0.072, toon(color), 0, BODY.collarY, 0.02, 1.05);
   c.rotation.x = Math.PI / 2 - 0.22;
   return c;
 }
@@ -860,16 +932,16 @@ function garmentSleeves(
     } else if (type === 'short') {
       garmentShoulderCap(arm, toon(color), 0.238);
       capsule(arm, 0.225, 0.13, toon(color), 0, -0.15, 0, 1.05);
-      ring(arm, 0.2, 0.038, toon(cuffColor ?? color), 0, -0.3, 0, 1.05);
+      ring(arm, 0.2, 0.05, toon(cuffColor ?? color), 0, -0.3, 0, 1.05);
     } else if (type === 'long') {
       garmentShoulderCap(arm, toon(color));
       capsule(arm, 0.2, 0.42, toon(color), 0, -0.36, 0, 1.05);
-      ring(arm, 0.168, 0.038, toon(cuffColor ?? color), 0, -0.6, 0, 1.05);
+      ring(arm, 0.168, 0.05, toon(cuffColor ?? color), 0, -0.6, 0, 1.05);
     } else if (type === 'puff') {
       // Manga bufante ja e a propria ombreira: maior e mais alta para
       // cobrir a articulacao sem deixar pele aparecendo por cima.
       ball(arm, 0.29, toon(color), 0, -0.11, 0, 1, 0.94, 1, 1.05);
-      ring(arm, 0.18, 0.038, toon(cuffColor ?? color), 0, -0.33, 0, 1.05);
+      ring(arm, 0.18, 0.05, toon(cuffColor ?? color), 0, -0.33, 0, 1.05);
     }
   });
 }
@@ -962,7 +1034,7 @@ const TOP_BUILDERS: Record<string, (ctx: TopCtx) => void> = {
     [ctx.sleeveL, ctx.sleeveR].forEach((arm) => {
       garmentShoulderCap(arm, plaid);
       capsule(arm, 0.2, 0.42, plaid, 0, -0.36, 0, 1.05);
-      ring(arm, 0.168, 0.038, toon(0x1f1215), 0, -0.6, 0, 1.05);
+      ring(arm, 0.168, 0.05, toon(0x1f1215), 0, -0.6, 0, 1.05);
     });
     addMesh(ctx.torso, new THREE.BoxGeometry(0.18, 0.72, 0.045), toon(0xf8fafc), 0, 1.15, 0.45);
   },
@@ -1117,7 +1189,7 @@ function buildPantsLegs(ctx: BottomCtx, color: number, cuffColor?: number, cargo
     { leg: ctx.pantR, s: 1 },
   ].forEach(({ leg, s }) => {
     capsule(leg, 0.222, 0.14, toon(color), 0, -0.22, 0, 1.05);
-    ring(leg, 0.195, 0.036, toon(cuffColor ?? color), 0, -0.4, 0, 1.05);
+    ring(leg, 0.195, 0.048, toon(cuffColor ?? color), 0, -0.4, 0, 1.05);
     if (cargoPockets) {
       addMesh(leg, new THREE.BoxGeometry(0.1, 0.18, 0.18), toon(cuffColor ?? color), 0.21 * s, -0.2, 0.02, 1.05);
     }
@@ -1134,7 +1206,7 @@ function buildShortsLegs(ctx: BottomCtx, color: number, accent?: number, cargoPo
     { leg: ctx.pantR, s: 1 },
   ].forEach(({ leg, s }) => {
     ball(leg, 0.245, toon(color), 0, -0.09, 0, 1, 0.94, 1, 1.05);
-    ring(leg, 0.21, 0.036, toon(accent ?? color), 0, -0.26, 0, 1.05);
+    ring(leg, 0.21, 0.048, toon(accent ?? color), 0, -0.26, 0, 1.05);
     if (cargoPockets) {
       addMesh(leg, new THREE.BoxGeometry(0.09, 0.14, 0.16), toon(accent ?? color), 0.23 * s, -0.1, 0.02, 1.05);
     }
@@ -1156,9 +1228,9 @@ function buildSkirt(ctx: BottomCtx, color: number, accent: number, length = 0.54
     1.03
   );
   skirt.scale.set(1, 1, 0.86);
-  const hem = ring(ctx.hips, bottomR, 0.04, toon(accent), 0, 0.92 - length, 0, 1.04);
+  const hem = ring(ctx.hips, bottomR, 0.052, toon(accent), 0, 0.92 - length, 0, 1.04);
   hem.scale.set(1, 0.86, 1);
-  const waist = ring(ctx.hips, 0.47, 0.048, toon(accent), 0, 0.92, 0, 1.04);
+  const waist = ring(ctx.hips, 0.47, 0.06, toon(accent), 0, 0.92, 0, 1.04);
   waist.scale.set(1, 0.86, 1);
 }
 
@@ -1188,7 +1260,12 @@ interface ShoeCtx {
 }
 
 function shoeSole(ctx: ShoeCtx, color: number, thick = 0.055) {
-  return ball(ctx.group, 0.26, toon(color), 0, -0.6 + thick, 0.1, 0.82, (thick / 0.26) * 1.6, 1.28, 1.04);
+  const sole = ball(ctx.group, 0.26, toon(color), 0, -0.6 + thick, 0.1, 0.82, (thick / 0.26) * 1.6, 1.28, 1.04);
+  // Faixa da entressola: uma camada mais escura levemente mais larga na
+  // parte baixa da sola, para o sapato ler como "sola + cabedal" e nao uma
+  // bolota so. Segue a cor por peca junto com o resto do sapato.
+  ball(ctx.group, 0.265, shadeOf(toon(color), 0.68), 0, -0.6 + thick * 0.6, 0.1, 0.84, (thick / 0.26) * 0.9, 1.3);
+  return sole;
 }
 
 function sneakerBody(ctx: ShoeCtx, color: number, accent: number) {
@@ -1199,6 +1276,9 @@ function sneakerBody(ctx: ShoeCtx, color: number, accent: number) {
     const lace = addMesh(ctx.group, new THREE.BoxGeometry(0.2, 0.03, 0.055), toon(accent), 0, -0.345 - i * 0.012, z, 1.04);
     lace.rotation.x = -0.35;
   });
+  // Faixa lateral na cor do cadarco: o tenis ganha desenho de perfil, que e
+  // como ele aparece na maioria das poses da sala.
+  ball(ctx.group, 0.16, toon(accent), 0.165 * ctx.side, -0.47, 0.0, 0.3, 0.42, 1.45);
 }
 
 function skinFoot(ctx: ShoeCtx) {
@@ -1376,6 +1456,16 @@ export function buildCharacterRig(initialCfg: NormalizedAvatarConfig): Character
     capsule(g, 0.172, 0.16, skinMat, 0, -0.16, 0, 1.05);
     capsule(g, 0.142, 0.2, skinMat, 0, -0.46, 0, 1.05);
     ball(g, 0.168, skinMat, 0, -0.72, 0, 0.92, 1.05, 0.92, 1.05);
+    // Dedinhos + polegar: a mao deixa de ser uma bolota e vira patinha
+    // chibi. Sem contorno proprio para nao virar borrao escuro no print;
+    // a banda cel separa os volumes. Polegar do lado de dentro do corpo.
+    [-0.075, 0, 0.075].forEach((fx) => {
+      const finger = addMesh(g, new THREE.SphereGeometry(0.054, 12, 10), skinMat, fx, -0.885, 0.055);
+      finger.scale.set(1, 1.15, 1);
+    });
+    const thumb = addMesh(g, new THREE.SphereGeometry(0.06, 12, 10), skinMat, -0.14 * side, -0.75, 0.07);
+    thumb.scale.set(0.85, 1.2, 0.85);
+    thumb.rotation.z = 0.5 * side;
     const sleeve = new THREE.Group();
     g.add(sleeve);
     g.rotation.z = BODY.armRestZ * side;
@@ -1387,11 +1477,18 @@ export function buildCharacterRig(initialCfg: NormalizedAvatarConfig): Character
 
   const headG = new THREE.Group();
   headG.position.y = HEAD.y;
+  // Cabecao chibi: escalar o grupo inteiro cresce cabeca, rosto, cabelo e
+  // acessorio de cabeca juntos, entao nenhum cosmetico desalinha -- so a
+  // proporcao fica mais fofa (cabeca ~5% maior em relacao ao corpo).
+  headG.scale.setScalar(1.05);
   body.add(headG);
   ball(headG, HEAD.r, skinMat, 0, 0, 0, 1, HEAD.sy, HEAD.sz, 1.035);
 
   [-1, 1].forEach((s) => {
     ball(headG, 0.155, skinMat, 0.725 * s, -0.03, 0, 0.5, 0.85, 0.75, 1.06);
+    // Parte interna rosada: a orelha deixa de ser uma bolota de pele.
+    const innerEar = addMesh(headG, new THREE.SphereGeometry(0.1, 14, 10), toon(0xe88ca0), 0.775 * s, -0.03, 0.02);
+    innerEar.scale.set(0.35, 0.72, 0.55);
   });
 
   const eyes: THREE.Group[] = [];
@@ -1399,27 +1496,43 @@ export function buildCharacterRig(initialCfg: NormalizedAvatarConfig): Character
   [-1, 1].forEach((s) => {
     const eye = new THREE.Group();
     eye.position.set(0.27 * s, 0.03, 0.66);
-    ball(eye, 0.152, whiteMat, 0, 0, 0, 0.92, 1.24, 0.5);
-    ball(eye, 0.1, toon(0x2a1a20), 0, -0.01, 0.045, 0.9, 1.27, 0.45);
-    ball(eye, 0.034, basic(0xffffff), -0.035, 0.055, 0.085);
-    ball(eye, 0.018, basic(0xffffff), 0.04, -0.05, 0.085);
-    const lash = addMesh(eye, new THREE.TorusGeometry(0.135, 0.022, 8, 18, Math.PI * 0.95), darkMat, 0, 0.045, 0.05);
+    // Delineado: uma elipse escura atras do branco, so a borda aparece e o
+    // olho ganha o contorno desenhado de personagem 2D.
+    ball(eye, 0.185, darkMat, 0, 0, -0.02, 0.95, 1.3, 0.4);
+    ball(eye, 0.172, whiteMat, 0, 0, 0, 0.92, 1.24, 0.48);
+    // Iris castanha + pupila: antes era uma bola preta unica e o olho
+    // parecia um botao; agora tem profundidade e o brilho duplo le de longe.
+    ball(eye, 0.108, toon(0x6b3a1e), 0, -0.012, 0.042, 0.9, 1.26, 0.42);
+    ball(eye, 0.058, basic(0x140a10), 0, -0.012, 0.068, 0.9, 1.3, 0.4);
+    const shine1 = ball(eye, 0.042, basic(0xffffff), -0.038, 0.062, 0.088);
+    shine1.castShadow = false;
+    const shine2 = ball(eye, 0.022, basic(0xffffff), 0.045, -0.062, 0.088);
+    shine2.castShadow = false;
+    const lash = addMesh(eye, new THREE.TorusGeometry(0.155, 0.03, 8, 18, Math.PI * 0.95), darkMat, 0, 0.05, 0.05);
     lash.rotation.z = Math.PI * 0.03;
+    // Dois cilios no canto externo, apontando pra fora e pra cima.
+    [
+      [0.145, 0.13, 0.95],
+      [0.17, 0.045, 1.25],
+    ].forEach(([lx, ly, tilt]) => {
+      const cilium = capsule(eye, 0.015, 0.07, darkMat, lx * s, ly, 0.045);
+      cilium.rotation.z = -tilt * s;
+    });
     headG.add(eye);
     eyes.push(eye);
 
-    const brow = capsule(headG, 0.028, 0.13, darkMat, 0.28 * s, 0.3, 0.63);
+    const brow = capsule(headG, 0.037, 0.15, darkMat, 0.28 * s, 0.315, 0.625);
     brow.rotation.z = Math.PI / 2 - 0.18 * s;
     brow.rotation.y = 0.3 * s;
     brows.push(brow);
 
-    const cheek = ball(headG, 0.13, basic(0xff9db0, 0.72), 0.45 * s, -0.18, 0.57, 1.15, 0.72, 0.4);
+    const cheek = ball(headG, 0.15, basic(0xff8fab, 0.85), 0.46 * s, -0.19, 0.565, 1.18, 0.74, 0.4);
     cheek.rotation.y = 0.55 * s;
     cheek.castShadow = false;
   });
 
-  ball(headG, 0.044, skinMat, 0, -0.1, 0.735, 0.8, 0.7, 0.7);
-  const mouth = addMesh(headG, new THREE.TorusGeometry(0.085, 0.02, 8, 18, Math.PI * 0.85), toon(0xa34a5a), 0, -0.2, 0.7);
+  ball(headG, 0.05, skinMat, 0, -0.105, 0.73, 0.82, 0.72, 0.72);
+  const mouth = addMesh(headG, new THREE.TorusGeometry(0.105, 0.03, 8, 18, Math.PI * 0.85), toon(0x9e3d52), 0, -0.21, 0.69);
   mouth.rotation.z = Math.PI * 1.075;
   mouth.rotation.x = -0.12;
 

@@ -232,7 +232,7 @@ export function AvatarEditor({
         key={item.id}
         type="button"
         onClick={onClick}
-        className={`relative flex min-h-[104px] flex-col items-center gap-1 rounded-2xl border p-2.5 text-center transition active:scale-[0.98] ${
+        className={`bp-item-card relative flex min-h-[104px] flex-col items-center gap-1 rounded-2xl border p-2.5 text-center transition active:scale-[0.98] ${
           selected
             ? 'border-violet-300 bg-gradient-to-b from-violet-600/45 to-violet-900/40 ring-1 ring-violet-300/70'
             : unlocked
@@ -278,7 +278,7 @@ export function AvatarEditor({
 
   return (
     <div className="arcade-glass flex h-full min-h-0 flex-col overflow-hidden rounded-2xl">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
+      <div className="bp-panel-head flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
         <div className="flex items-center gap-2 text-sm font-black uppercase tracking-wide">
           <Sparkles className="h-4 w-4 text-violet-400" />
           Avatar
@@ -309,7 +309,7 @@ export function AvatarEditor({
         ariaLabel="Categorias do avatar"
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y [scrollbar-width:auto] [scrollbar-color:rgba(167,139,250,0.75)_rgba(255,255,255,0.06)] [&::-webkit-scrollbar]:w-3.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-white/5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-violet-400/70 [&::-webkit-scrollbar-thumb:hover]:bg-violet-300/90 space-y-3 scroll-smooth p-3 pr-2">
+      <div className="game-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y space-y-3 scroll-smooth p-3 pr-2">
         {tab === 'emotes' ? (
           <>
             <p className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-100">
@@ -459,7 +459,7 @@ export function AvatarEditor({
         )}
       </div>
 
-      <div className="shrink-0 space-y-1.5 border-t border-white/10 p-3">
+      <div className="bp-panel-foot shrink-0 space-y-1.5 border-t border-white/10 bg-[#10101e] p-3">
         {lockedInDraft.length > 0 ? (
           <>
             <p className="text-center text-[11px] font-semibold text-amber-300">

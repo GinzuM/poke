@@ -312,13 +312,13 @@ export default function HomePage() {
 
       {/* BARRA SUPERIOR (ZERO SOBREPOSICAO EM LANDSCAPE E PORTRAIT) */}
       <header
-        className="absolute top-0 inset-x-0 z-20 flex items-center justify-between gap-2 px-3 py-2.5 pointer-events-none"
+        className="bp-topbar absolute top-0 inset-x-0 z-20 flex items-center justify-between gap-2 px-3 py-2.5 pointer-events-none"
         style={{ paddingTop: 'max(0.65rem, env(safe-area-inset-top))' }}
       >
         {/* Card do Jogador (abre Cartao de Perfil / editar apelido) */}
         <button
           onClick={() => setInspectProfile(profile)}
-          className="pointer-events-auto arcade-glass rounded-2xl px-2.5 py-1.5 min-h-[44px] flex items-center gap-2.5 hover:border-violet-400/60 transition max-w-[46%] sm:max-w-[54%]"
+          className="bp-player-card bp-icon-btn pointer-events-auto arcade-glass rounded-2xl px-2.5 py-1.5 min-h-[44px] flex items-center gap-2.5 hover:border-violet-400/60 transition max-w-[46%] sm:max-w-[54%]"
         >
           <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center shrink-0">
             <User className="w-4 h-4 text-white" />
@@ -343,14 +343,14 @@ export default function HomePage() {
         <div className="pointer-events-auto flex items-center gap-1.5">
           <button
             onClick={() => toggleDrawer('shop')}
-            className="arcade-glass rounded-full px-3 min-h-[44px] flex items-center gap-1.5 text-amber-300 font-black text-xs hover:border-amber-400/50"
+            className="bp-icon-btn arcade-glass rounded-full px-3 min-h-[44px] flex items-center gap-1.5 text-amber-300 font-black text-xs hover:border-amber-400/50"
           >
             <Coins className="w-3.5 h-3.5" /> {profile.coins}
           </button>
 
           <button
             onClick={() => toggleDrawer('friends')}
-            className="arcade-glass rounded-full px-2.5 min-h-[44px] min-w-[44px] justify-center flex items-center gap-1.5 text-xs font-bold hover:border-emerald-400/50"
+            className="bp-icon-btn arcade-glass rounded-full px-2.5 min-h-[44px] min-w-[44px] justify-center flex items-center gap-1.5 text-xs font-bold hover:border-emerald-400/50"
             title="Amigos online"
           >
             <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
@@ -360,7 +360,7 @@ export default function HomePage() {
 
           <button
             onClick={() => toggleDrawer('chat')}
-            className="relative arcade-glass rounded-full min-h-[44px] min-w-[44px] flex items-center justify-center hover:border-sky-400/50"
+            className="bp-icon-btn relative arcade-glass rounded-full min-h-[44px] min-w-[44px] flex items-center justify-center hover:border-sky-400/50"
             title="Mensagens"
           >
             <MessageCircle className="w-4 h-4 text-zinc-200" />
@@ -373,7 +373,7 @@ export default function HomePage() {
 
           <button
             onClick={handleLogout}
-            className="arcade-glass rounded-full min-h-[44px] min-w-[44px] flex items-center justify-center text-zinc-400 hover:text-white"
+            className="bp-icon-btn arcade-glass rounded-full min-h-[44px] min-w-[44px] flex items-center justify-center text-zinc-400 hover:text-white"
             title="Sair"
           >
             <LogOut className="w-4 h-4" />
@@ -474,7 +474,7 @@ export default function HomePage() {
 
       {/* DOCK INFERIOR HORIZONTAL (ZERO SOBREPOSICAO) */}
       <footer
-        className="absolute bottom-0 inset-x-0 z-20 px-2 sm:px-3 pb-3 flex items-end justify-between gap-1.5 sm:gap-2 pointer-events-none"
+        className="bp-dock absolute bottom-0 inset-x-0 z-20 px-2 sm:px-3 pb-3 flex items-end justify-between gap-1.5 sm:gap-2 pointer-events-none"
         style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
       >
         {/* Botoes de menu esquerda */}
@@ -490,7 +490,7 @@ export default function HomePage() {
               <button
                 key={btn.id}
                 onClick={() => toggleDrawer(btn.id)}
-                className={`arcade-glass w-11 h-14 min-[420px]:w-14 sm:w-16 rounded-2xl flex flex-col items-center justify-center gap-1 transition ${
+                className={`bp-dock-btn arcade-glass w-11 h-14 min-[420px]:w-14 sm:w-16 rounded-2xl flex flex-col items-center justify-center gap-1 transition ${
                   active
                     ? 'border-violet-400 bg-violet-600/35 ring-1 ring-violet-400/60'
                     : 'hover:border-white/30'
@@ -511,7 +511,7 @@ export default function HomePage() {
         >
           <button
             onClick={() => setShowLobbyBrowser('browse')}
-            className="arcade-glass h-14 w-11 min-[420px]:w-auto min-[420px]:px-3.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 hover:border-violet-400/60 transition"
+            className="bp-dock-btn arcade-glass h-14 w-11 min-[420px]:w-auto min-[420px]:px-3.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 hover:border-violet-400/60 transition"
           >
             <KeyRound className="w-4 h-4 text-zinc-200" />
             <span className="hidden min-[420px]:block text-[9px] font-black uppercase">Código</span>
@@ -519,7 +519,7 @@ export default function HomePage() {
 
           <button
             onClick={() => setShowLobbyBrowser('browse')}
-            className="h-14 px-4 min-[420px]:px-6 sm:px-8 rounded-2xl arcade-btn-gold font-black text-sm sm:text-base uppercase tracking-wider flex items-center gap-2"
+            className="bp-play-btn h-14 px-4 min-[420px]:px-6 sm:px-8 rounded-2xl arcade-btn-gold font-black text-sm sm:text-base uppercase tracking-wider flex items-center gap-2"
           >
             <Play className="w-5 h-5 fill-current" /> Jogar
           </button>
